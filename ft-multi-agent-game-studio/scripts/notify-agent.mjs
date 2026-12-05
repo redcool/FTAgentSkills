@@ -196,9 +196,22 @@ async function runNotify() {
     return;
   }
 
+  // 清除父级 Agent 会话环境变量，避免子进程 agy 误继承当前会话上下文
+  const cleanChildEnv = Object.assign({}, process.env);
+  for (const key of [
+    'ANTIGRAVITY_AGENT',
+    'ANTIGRAVITY_CONVERSATION_ID',
+    'ANTIGRAVITY_TRAJECTORY_ID',
+    'ANTIGRAVITY_SOURCE_METADATA',
+    'ANTIGRAVITY_PROJECT_ID',
+  ]) {
+    delete cleanChildEnv[key];
+  }
+
   if (config.asyncMode) {
     const child = spawn('agy', agyArgs, {
       cwd: config.targetDirectory,
+      env: cleanChildEnv,
       detached: true,
       stdio: 'ignore',
     });
@@ -222,6 +235,7 @@ async function runNotify() {
   await new Promise((resolvePromise, rejectPromise) => {
     const child = spawn('agy', agyArgs, {
       cwd: config.targetDirectory,
+      env: cleanChildEnv,
       stdio: 'inherit',
     });
     child.on('error', rejectPromise);
