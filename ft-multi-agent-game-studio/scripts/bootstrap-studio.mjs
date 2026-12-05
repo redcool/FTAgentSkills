@@ -1,0 +1,592 @@
+#!/usr/bin/env node
+/**
+ * bootstrap-studio.mjs — 零依赖 FT 多 Agent 游戏工作室一键脚手架生成器（Node 18+）。
+ *
+ * 生成目录结构：
+ *   <target>/
+ *     SimpleFileBrain/     # 含 Readme.txt、docsRules/ 全部纪律、Agent_Inbox/、Human_AI_Sync_Info/、各部门目录
+ *     FTEngine/            # 引用 https://github.com/redcool/FTEngine.git（默认克隆，支持 --skip-clone）
+ *     FTCommonTools/       # 引用 https://github.com/redcool/FTCommonTools.git（默认克隆，支持 --skip-clone）
+ *     SharedAssets/        # 本地共享资产池（永不初始化 Git 仓，防商业资产误提）
+ *     opengame/            # 引用 https://github.com/nexu-io/opengame.git（包体较大，默认不下载；传 --with-opengame 确认后下载）
+ *     <GameA>/ ...         # 可选游戏项目仓库（经 --games GameA,GameB 指定）
+ *
+ * 用法：
+ *   node bootstrap-studio.mjs --target <dir> [--studio FTStudio] [--games GameA,GameB]
+ *                             [--with-opengame] [--with-world-writer] [--skip-clone]
+ *                             [--init-git] [--dry-run]
+ */
+
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
+
+export const STUDIO_GITHUB_REPOSITORIES = Object.freeze({
+  FTEngine: {
+    directoryName: 'FTEngine',
+    url: 'https://github.com/redcool/FTEngine.git',
+    cloneByDefault: true,
+    description: 'L3 宽基 Three.js（WebGL2 / WebGPU 双轨）组件化引擎构件库',
+  },
+  FTCommonTools: {
+    directoryName: 'FTCommonTools',
+    url: 'https://github.com/redcool/FTCommonTools.git',
+    cloneByDefault: true,
+    description: 'L1 / L2 零引擎耦合纯逻辑模块库与离线资产构建工具链',
+  },
+  opengame: {
+    directoryName: 'opengame',
+    url: 'https://github.com/nexu-io/opengame.git',
+    cloneByDefault: false,
+    description: 'OpenGame 模板与试玩平台基座（包体较大，默认不自动下载，待用户确认后下载或自行 pull）',
+  },
+});
+
+const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
+const skillRootDirectory = path.resolve(scriptDirectory, '..');
+const templateBrainDirectory = path.join(skillRootDirectory, 'templates', 'SimpleFileBrain');
+
+function parseArguments(argv) {
+  const parsed = {
+    targetDirectory: '',
+    studioName: 'FTStudio',
+    games: [],
+    withOpengame: false,
+    withWorldWriter: false,
+    skipClone: false,
+    initGit: false,
+    dryRun: false,
+  };
+
+  for (let index = 0; index < argv.length; index += 1) {
+    const token = argv[index];
+    if (token === '--target' && argv[index + 1]) {
+      parsed.targetDirectory = path.resolve(argv[index + 1]);
+      index += 1;
+    } else if (token === '--studio' && argv[index + 1]) {
+      parsed.studioName = argv[index + 1].trim();
+      index += 1;
+    } else if (token === '--games' && argv[index + 1]) {
+      parsed.games = argv[index + 1]
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter((entry) => entry.length > 0 && entry.toLowerCase() !== 'none');
+      index += 1;
+    } else if (token === '--with-opengame') {
+      parsed.withOpengame = true;
+    } else if (token === '--with-world-writer') {
+      parsed.withWorldWriter = true;
+    } else if (token === '--skip-clone') {
+      parsed.skipClone = true;
+    } else if (token === '--init-git') {
+      parsed.initGit = true;
+    } else if (token === '--dry-run') {
+      parsed.dryRun = true;
+    }
+  }
+
+  if (!parsed.targetDirectory) {
+    throw new Error('缺少必填参数：--target <新工作室根目录>');
+  }
+  return parsed;
+}
+
+async function writeSafeFile(filePath, content, dryRun, summary) {
+  if (dryRun) {
+    summary.planned.push(filePath);
+    return;
+  }
+  if (existsSync(filePath)) {
+    summary.skipped.push(filePath);
+    return;
+  }
+  await mkdir(path.dirname(filePath), { recursive: true });
+  await writeFile(filePath, content, 'utf8');
+  summary.created.push(filePath);
+}
+
+async function copyTemplateFileSafe(relativeTemplatePath, destinationPath, dryRun, summary) {
+  const sourcePath = path.join(templateBrainDirectory, relativeTemplatePath);
+  const content = await readFile(sourcePath, 'utf8');
+  await writeSafeFile(destinationPath, content, dryRun, summary);
+}
+
+function buildRoleList(games, withWorldWriter) {
+  const coreRoles = [
+    {
+      id: 'PM',
+      label: '项目经理',
+      category: '管理中枢',
+      repo: 'SimpleFileBrain/ProjectManager',
+      syncFile: 'Agent同步状态-项目经理.md',
+    },
+    {
+      id: 'FTEngineMaster',
+      label: 'FT 引擎开发大师',
+      category: '运行期引擎部（L1/L2 + L3）',
+      repo: 'FTCommonTools + FTEngine',
+      syncFile: 'Agent同步状态-FT引擎开发大师.md',
+    },
+    {
+      id: 'AssetDev',
+      label: '资产管家',
+      category: '资产与离线管线部',
+      repo: 'SharedAssets + FTCommonTools(离线管线)',
+      syncFile: 'Agent同步状态-资产管家.md',
+    },
+    {
+      id: 'ToolsDev',
+      label: '工具开发',
+      category: '工程基建与跨端壳部',
+      repo: '远程网关 / 跨端壳模板',
+      syncFile: 'Agent同步状态-工具开发.md',
+    },
+  ];
+
+  if (withWorldWriter) {
+    coreRoles.push({
+      id: 'WorldWriter',
+      label: '世界观与小说主笔',
+      category: 'IP 世界观与小说部',
+      repo: 'SimpleFileBrain/WorldLore',
+      syncFile: 'Agent同步状态-世界观主笔.md',
+    });
+  }
+
+  const gameRoles = games.map((gameId) => ({
+    id: gameId,
+    label: gameId,
+    category: '游戏产品组（全栈闭环）',
+    repo: gameId,
+    syncFile: `Agent同步状态-${gameId}.md`,
+  }));
+
+  return [...coreRoles, ...gameRoles];
+}
+
+function buildGitignore() {
+  return [
+    'tmp/',
+    '.trash/',
+    'node_modules/',
+    '__pycache__/',
+    '*.pyc',
+    '.DS_Store',
+    'Thumbs.db',
+    '# 商业资产严禁提交公开 Git 仓库',
+    'assets/commercial/',
+    'assets/models/synty/',
+    'assets/textures/synty/',
+    '*.unitypackage',
+    '',
+  ].join('\n');
+}
+
+function buildHumanSharedInfoTxt(studioName) {
+  return `# ${studioName} — 开发的基础信息（人机共享，人类维护 *.txt）
+
+## 1 主工作目录与核心公共代码库（GitHub 引用）
+- 主工作根目录：当前工作室根目录（全部文档与脚本统一使用相对路径）
+- FTCommonTools（L1/L2 公共零件与离线管线）：${STUDIO_GITHUB_REPOSITORIES.FTCommonTools.url}
+- FTEngine（L3 宽基组件化引擎构件）：${STUDIO_GITHUB_REPOSITORIES.FTEngine.url}
+- opengame（模板与试玩基座，包体较大默认按需下载）：${STUDIO_GITHUB_REPOSITORIES.opengame.url}
+
+## 2 本地商业/共享资源信息（严禁提交公开 Git 仓库）
+- 本工作区共享资产池：./SharedAssets（由 AssetDev 独占写入，各游戏只读挂载）
+- 外部原始素材库（按本机实际路径填写）：（例如 F:\\Assets）
+`;
+}
+
+function buildHumanArchitectureTxt(studioName, games, withWorldWriter) {
+  const gameSection =
+    games.length > 0
+      ? games.map((gameId) => `## ${gameId}\n    有: ${gameId}(主agent)`).join('\n')
+      : '## （待新建游戏项目时补充）';
+
+  const loreLine = withWorldWriter ? '\n    WorldLore：世界观与小说正典目录（WorldWriter 维护）' : '';
+
+  return `# ${studioName} 工作室工程目录架构（人类大纲锚点）
+
+# 主工作目录:
+    以当前工作室根目录为基准，各类文档与脚本均使用相对路径，便于整体迁移。
+
+# 引擎与基础模块相关
+FTCommonTools
+    ${STUDIO_GITHUB_REPOSITORIES.FTCommonTools.url}
+    L1/L2 独立零耦合基础模块与离线构建工具链
+
+FTEngine
+    ${STUDIO_GITHUB_REPOSITORIES.FTEngine.url}
+    L3 宽基 Three.js（WebGL2 / WebGPU）组件化引擎构件库
+
+opengame（可选，包体较大，默认不自动下载，按需手动 pull）
+    ${STUDIO_GITHUB_REPOSITORIES.opengame.url}
+
+SharedAssets（本地共享资产池，不建公开 Git 仓）
+    AssetDev 唯一写入，游戏项目只读挂载
+
+# 群体记忆
+SimpleFileBrain
+    人机共享记忆中心（人类 *.txt，Agent *.md）
+    docsRules：全员工作与代码工程纪律
+    Agent_Inbox：跨 Agent 文件工单总线与全局看板
+    Human_AI_Sync_Info：各角色同步状态档案
+    ProjectManager / EngineDev / AssetDev：部门专题文档${loreLine}
+
+# 游戏项目信息
+${gameSection}
+`;
+}
+
+function buildCommonResourcesMarkdown() {
+  return `# 常用外部代码库与资源索引
+
+## 核心开源基座（GitHub 引用）
+
+| 目录名 | GitHub 仓库地址 | 用途说明 | 下载策略 |
+| --- | --- | --- | --- |
+| \`FTEngine\` | ${STUDIO_GITHUB_REPOSITORIES.FTEngine.url} | L3 宽基 Three.js 组件化引擎构件库 | 默认克隆 |
+| \`FTCommonTools\` | ${STUDIO_GITHUB_REPOSITORIES.FTCommonTools.url} | L1/L2 零耦合模块与离线资产管线 | 默认克隆 |
+| \`opengame\` | ${STUDIO_GITHUB_REPOSITORIES.opengame.url} | OpenGame 游戏模板与试玩基座（包体较大） | **默认不下载**，确认后传 \`--with-opengame\` 或手动 \`git clone ${STUDIO_GITHUB_REPOSITORIES.opengame.url} opengame\` |
+
+## 常用免费工具与素材参考
+
+- 免费游戏素材：https://kenney.nl/assets 、https://freegamesprites.com/
+- 精灵堆叠 / AI 精灵工具：https://github.com/danielwh2/sprite-stacking 、https://github.com/0x0funky/agent-sprite-forge
+- 语音合成：https://github.com/breezeblue-ai/breeze-tts.git
+
+## 商业素材红线
+
+> 所有商业资源包仅存本机原始目录并经 \`AssetDev\` 转换入 \`../SharedAssets/\`，严禁提交至任何公开 Git 仓库；所有游戏在缺少本地商业资产时必须自动回退为程序化低模。
+`;
+}
+
+function buildBoardMarkdown(studioName, roles) {
+  const rows = roles
+    .map(
+      (role) =>
+        `| \`${role.id}\` | ${role.label} | ${role.category} | \`${role.repo}\` | 已建档 | \`inbox-${role.id}.md\` |`
+    )
+    .join('\n');
+
+  return `# ${studioName} — 全局多项目总控看板（PM 维护）
+
+> 群体记忆根：\`../\` · 工单协议：\`./README.md\` · 同步档案：\`../Human_AI_Sync_Info/\`
+
+## 1. 全员角色一览（${roles.length} 席）
+
+| 角色 ID | 名称 | 部门职责 | 主阵地 / 仓库 | 当前状态 | 收件箱 |
+| --- | --- | --- | --- | --- | --- |
+${rows}
+
+## 2. 核心仓库引用状态
+
+- \`FTEngine\`: ${STUDIO_GITHUB_REPOSITORIES.FTEngine.url}
+- \`FTCommonTools\`: ${STUDIO_GITHUB_REPOSITORIES.FTCommonTools.url}
+- \`opengame\`: ${STUDIO_GITHUB_REPOSITORIES.opengame.url}（默认不自动下载，按需确认后克隆）
+
+## 3. 活跃跨项目工单
+
+| 工单号 | 状态 | 发起 -> 接收 | 优先级 | 摘要 |
+| --- | --- | --- | --- | --- |
+| \`T-INIT-001\` | \`[PENDING]\` | Human -> PM | P0 | 完成新工作室首次盘点、确认是否需要下载 opengame 并派发首轮工单 |
+`;
+}
+
+function buildInboxReadme(roles) {
+  const rows = roles
+    .map(
+      (role) =>
+        `| \`${role.id}\` | ${role.label} | \`inbox-${role.id}.md\` | \`${role.syncFile}\` |`
+    )
+    .join('\n');
+
+  return `# 跨 Agent 文件消息总线规范（\`SimpleFileBrain/Agent_Inbox/\`）
+
+> 遵循 \`../Readme.txt\` 与 \`../docsRules/Agent工作纪律.md\`（第 11 条）：本目录仅存放 \`*.md\` 文件，供人类、桌面 IDE Agent、手机远程网关与异构 Agent 共用。
+
+## 1. 角色 ID 与收件箱映射
+
+| 角色 ID | 名称 | 收件箱文件 | 同步档案（\`Human_AI_Sync_Info/\`） |
+| --- | --- | --- | --- |
+${rows}
+
+## 2. 工单标准格式
+
+\`\`\`markdown
+### [PENDING] T-YYYYMMDD-NNN | 一句话工单标题
+- **from**: PM
+- **to**: FTEngineMaster
+- **priority**: P1
+- **created**: YYYY-MM-DD HH:MM
+- **ref**: \`FTEngine/\`, \`SimpleFileBrain/ProjectManager/\`
+- **detail**: 具体交付范围、约束与上下文。
+- **acceptance**: 明确可验证的验收标准（单测全绿 + 浏览器 0 报错 + 文档同步）。
+- **reply**: （待接收方完成后填写回执）
+\`\`\`
+
+## 3. 防死循环与防冲突红线
+
+1. **禁止网状自动循环**：执行角色发完 \`[PENDING]\` 即止，须经人类或 PM 批准置为 \`[DISPATCHED]\` 后方可执行下游。
+2. **单一写入边界**：\`FTEngineMaster\` 独占运行期引擎代码；\`AssetDev\` 独占 \`SharedAssets/\` 写入；各游戏 Agent 严禁修改其他游戏仓库。
+3. **开工必读、收工必回**：开工先查自己的 \`inbox-<角色ID>.md\`；完成后立即改 \`[DONE]\`、补写 \`reply\` 并更新 \`Human_AI_Sync_Info/\` 对应同步档案。
+`;
+}
+
+function cloneRepositorySafe(repoSpec, destinationPath, dryRun, summary) {
+  if (dryRun) {
+    summary.gitClones.push({ name: repoSpec.directoryName, url: repoSpec.url, status: 'planned-clone' });
+    return true;
+  }
+  if (existsSync(path.join(destinationPath, '.git'))) {
+    summary.gitClones.push({ name: repoSpec.directoryName, url: repoSpec.url, status: 'already-cloned' });
+    return true;
+  }
+  try {
+    execFileSync('git', ['clone', repoSpec.url, destinationPath], { stdio: 'inherit' });
+    summary.gitClones.push({ name: repoSpec.directoryName, url: repoSpec.url, status: 'cloned' });
+    return true;
+  } catch (error) {
+    summary.gitClones.push({
+      name: repoSpec.directoryName,
+      url: repoSpec.url,
+      status: `clone-failed-fallback (${error.message})`,
+    });
+    return false;
+  }
+}
+
+function initializeGitRepository(repoPath) {
+  if (existsSync(path.join(repoPath, '.git'))) {
+    return 'already-initialized';
+  }
+  execFileSync('git', ['init', '-b', 'main'], { cwd: repoPath, stdio: 'ignore' });
+  execFileSync('git', ['add', '.'], { cwd: repoPath, stdio: 'ignore' });
+  try {
+    execFileSync('git', ['commit', '-m', 'init(v0.0.1.0): bootstrap studio game repository'], {
+      cwd: repoPath,
+      stdio: 'ignore',
+    });
+    return 'initialized-and-committed';
+  } catch {
+    return 'initialized-uncommitted';
+  }
+}
+
+async function runBootstrap() {
+  const config = parseArguments(process.argv.slice(2));
+  const roles = buildRoleList(config.games, config.withWorldWriter);
+  const summary = {
+    created: [],
+    skipped: [],
+    planned: [],
+    gitClones: [],
+    gitRepos: [],
+    deferredRepositories: [],
+  };
+  const root = config.targetDirectory;
+
+  // 1. SimpleFileBrain：完整复制内置 docsRules 全部纪律文件与 Readme.txt，并生成各标准目录
+  await copyTemplateFileSafe(
+    'Readme.txt',
+    path.join(root, 'SimpleFileBrain', 'Readme.txt'),
+    config.dryRun,
+    summary
+  );
+  await copyTemplateFileSafe(
+    path.join('docsRules', 'Agent工作纪律.md'),
+    path.join(root, 'SimpleFileBrain', 'docsRules', 'Agent工作纪律.md'),
+    config.dryRun,
+    summary
+  );
+  await copyTemplateFileSafe(
+    path.join('docsRules', 'Agent代码工程纪律.md'),
+    path.join(root, 'SimpleFileBrain', 'docsRules', 'Agent代码工程纪律.md'),
+    config.dryRun,
+    summary
+  );
+
+  await writeSafeFile(
+    path.join(root, 'SimpleFileBrain', '人机共享.txt'),
+    buildHumanSharedInfoTxt(config.studioName),
+    config.dryRun,
+    summary
+  );
+  await writeSafeFile(
+    path.join(root, 'SimpleFileBrain', '工作室工程目录架构.txt'),
+    buildHumanArchitectureTxt(config.studioName, config.games, config.withWorldWriter),
+    config.dryRun,
+    summary
+  );
+  await writeSafeFile(
+    path.join(root, 'SimpleFileBrain', '常用资源.md'),
+    buildCommonResourcesMarkdown(),
+    config.dryRun,
+    summary
+  );
+  await writeSafeFile(
+    path.join(root, 'SimpleFileBrain', 'ProjectManager', 'Readme.md'),
+    `# 项目经理目录（${config.studioName}）\n\n存放工作室架构手册、跨项目排期、专项方案与里程碑验收记录。\n`,
+    config.dryRun,
+    summary
+  );
+  await writeSafeFile(
+    path.join(root, 'SimpleFileBrain', 'EngineDev', 'Readme.md'),
+    `# 引擎与工具链规划目录（${config.studioName}）\n\n存放 \`FTCommonTools\`（L1/L2）与 \`FTEngine\`（L3）开发计划。\n`,
+    config.dryRun,
+    summary
+  );
+  await writeSafeFile(
+    path.join(root, 'SimpleFileBrain', 'AssetDev', 'Readme.md'),
+    `# 资产管家目录（${config.studioName}）\n\n存放本地素材盘点索引、\`SharedAssets\` 规范与离线转换/减面/烘焙文档。\n`,
+    config.dryRun,
+    summary
+  );
+  if (config.withWorldWriter) {
+    await writeSafeFile(
+      path.join(root, 'SimpleFileBrain', 'WorldLore', 'Readme.md'),
+      `# 世界观与小说正典目录（${config.studioName}）\n\n由 \`WorldWriter\` 独占维护：存放正典时间线、人物志、地理志、怪物设定与小说分章手稿；各游戏项目只读引用。\n`,
+      config.dryRun,
+      summary
+    );
+  }
+
+  // 2. Agent_Inbox 总线与 Human_AI_Sync_Info 同步档案
+  await writeSafeFile(
+    path.join(root, 'SimpleFileBrain', 'Agent_Inbox', 'README.md'),
+    buildInboxReadme(roles),
+    config.dryRun,
+    summary
+  );
+  await writeSafeFile(
+    path.join(root, 'SimpleFileBrain', 'Agent_Inbox', 'board.md'),
+    buildBoardMarkdown(config.studioName, roles),
+    config.dryRun,
+    summary
+  );
+
+  for (const role of roles) {
+    const initialTicket =
+      role.id === 'PM'
+        ? `\n### [PENDING] T-INIT-001 | 完成新工作室首次盘点、确认 opengame 需求并派发首轮工单\n- **from**: Human\n- **to**: PM\n- **priority**: P0\n- **created**: 2026-01-01 00:00\n- **ref**: \`SimpleFileBrain/Agent_Inbox/board.md\`\n- **detail**: 检查 SimpleFileBrain、FTEngine、FTCommonTools、SharedAssets 就绪状态；确认人类是否需要拉取 opengame；刷新看板并派发首轮任务。\n- **acceptance**: \`board.md\` 与 \`Agent同步状态-项目经理.md\` 更新完毕。\n- **reply**: （待完成）\n`
+        : '';
+
+    await writeSafeFile(
+      path.join(root, 'SimpleFileBrain', 'Agent_Inbox', `inbox-${role.id}.md`),
+      `# 收件箱 — ${role.label}（\`${role.id}\`）\n\n> 协议说明：见 \`./README.md\`\n${initialTicket}`,
+      config.dryRun,
+      summary
+    );
+    await writeSafeFile(
+      path.join(root, 'SimpleFileBrain', 'Human_AI_Sync_Info', role.syncFile),
+      `# Agent 同步记录 — ${role.label}（\`${role.id}\`）\n\n- **部门职责**：${role.category}\n- **主阵地 / 仓库**：\`${role.repo}\`\n- **收件箱**：\`../Agent_Inbox/inbox-${role.id}.md\`\n- **状态**：已建档，等待开工。\n`,
+      config.dryRun,
+      summary
+    );
+  }
+
+  // 3. SharedAssets 本地公共资产池（严禁初始化为 Git 仓）
+  await writeSafeFile(
+    path.join(root, 'SharedAssets', 'catalog.json'),
+    `${JSON.stringify({ studio: config.studioName, version: '0.0.1.0', assets: [] }, null, 2)}\n`,
+    config.dryRun,
+    summary
+  );
+  await writeSafeFile(
+    path.join(root, 'SharedAssets', 'CATALOG.md'),
+    `# SharedAssets 公共资产总目录（${config.studioName}）\n\n> 唯一写入者：\`AssetDev\`。仅存本机，严禁提交至公开 Git 仓库。\n\n暂无已入库资产。\n`,
+    config.dryRun,
+    summary
+  );
+  if (!config.dryRun) {
+    for (const subDirectory of ['raw', 'glb', 'textures', 'audio']) {
+      await mkdir(path.join(root, 'SharedAssets', subDirectory), { recursive: true });
+    }
+  }
+
+  // 4. 核心引擎与公共工具仓库：FTEngine 与 FTCommonTools
+  for (const repoKey of ['FTEngine', 'FTCommonTools']) {
+    const repoSpec = STUDIO_GITHUB_REPOSITORIES[repoKey];
+    const repoPath = path.join(root, repoSpec.directoryName);
+    let cloned = false;
+    if (!config.skipClone) {
+      cloned = cloneRepositorySafe(repoSpec, repoPath, config.dryRun, summary);
+    } else {
+      summary.gitClones.push({
+        name: repoSpec.directoryName,
+        url: repoSpec.url,
+        status: 'skipped-by-flag',
+      });
+    }
+
+    // 离线或跳过克隆时保留占位说明，方便后续手动克隆
+    if (!cloned) {
+      await writeSafeFile(
+        path.join(repoPath, 'README.md'),
+        `# ${repoSpec.directoryName}\n\n${repoSpec.description}\n\n## 拉取官方仓库\n\n\`\`\`bash\ngit clone ${repoSpec.url} ${repoSpec.directoryName}\n\`\`\`\n`,
+        config.dryRun,
+        summary
+      );
+    }
+  }
+
+  // 5. opengame：包体较大，默认不下载，仅在用户显式传入 --with-opengame 时克隆
+  const opengameSpec = STUDIO_GITHUB_REPOSITORIES.opengame;
+  const opengamePath = path.join(root, opengameSpec.directoryName);
+  if (config.withOpengame && !config.skipClone) {
+    cloneRepositorySafe(opengameSpec, opengamePath, config.dryRun, summary);
+  } else {
+    summary.deferredRepositories.push({
+      name: opengameSpec.directoryName,
+      url: opengameSpec.url,
+      reason: '包体较大默认跳过；如需使用请确认后运行 --with-opengame 或手动 git clone',
+      manualCommand: `git clone ${opengameSpec.url} ${opengameSpec.directoryName}`,
+    });
+  }
+
+  // 6. 可选初始化各游戏项目仓库目录
+  for (const gameId of config.games) {
+    const gameDirectory = path.join(root, gameId);
+    await writeSafeFile(
+      path.join(gameDirectory, 'README.md'),
+      `# ${gameId}\n\nL4 独立游戏项目仓库。只读复用 \`../FTCommonTools\`、\`../FTEngine\` 与 \`../SharedAssets\`，并在缺失本地商业资产时保持程序化回退。\n`,
+      config.dryRun,
+      summary
+    );
+    await writeSafeFile(path.join(gameDirectory, '.gitignore'), buildGitignore(), config.dryRun, summary);
+    if (!config.dryRun) {
+      await mkdir(path.join(gameDirectory, 'tmp'), { recursive: true });
+      if (config.initGit) {
+        summary.gitRepos.push({ name: gameId, status: initializeGitRepository(gameDirectory) });
+      }
+    }
+  }
+
+  process.stdout.write(
+    `${JSON.stringify(
+      {
+        studio: config.studioName,
+        targetDirectory: root,
+        dryRun: config.dryRun,
+        withWorldWriter: config.withWorldWriter,
+        roleCount: roles.length,
+        createdCount: summary.created.length,
+        skippedCount: summary.skipped.length,
+        plannedCount: summary.planned.length,
+        gitClones: summary.gitClones,
+        deferredRepositories: summary.deferredRepositories,
+        gitRepos: summary.gitRepos,
+      },
+      null,
+      2
+    )}\n`
+  );
+}
+
+runBootstrap().catch((error) => {
+  process.stderr.write(`工作室初始化失败：${error.message}\n`);
+  process.exitCode = 1;
+});

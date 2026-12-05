@@ -1,0 +1,127 @@
+---
+name: ft-multi-agent-game-studio
+description: >-
+  Bootstrap and operate an FT-style small-and-lean multi-agent game studio workspace
+  with SimpleFileBrain (full docsRules, Readme.txt, Agent_Inbox, Human_AI_Sync_Info),
+  FTEngine, FTCommonTools, local SharedAssets, and optional opengame integration.
+  Use when the user asks to create a new multi-agent game studio, recreate the FT studio
+  workflow, configure shared engine/assets/memory across multiple game repos, or
+  standardize human-AI collaboration.
+---
+
+# FT Multi-Agent Game Studio Blueprint
+
+Use this skill to rapidly reconstruct a lean, production-tested multi-agent game studio modeled on the **FT Studio** architecture.
+
+## Official GitHub Repository References
+
+Every new studio pulls from these canonical open-source bases:
+
+| Directory | GitHub Repository URL | Role | Default Download Behavior |
+| --- | --- | --- | --- |
+| `FTEngine` | `https://github.com/redcool/FTEngine.git` | L3 modular Three.js (WebGL2 / WebGPU) engine components | Cloned by default (skip offline via `--skip-clone`) |
+| `FTCommonTools` | `https://github.com/redcool/FTCommonTools.git` | L1 / L2 zero-coupling pure logic modules & offline asset pipelines | Cloned by default (skip offline via `--skip-clone`) |
+| `opengame` | `https://github.com/nexu-io/opengame.git` | OpenGame game templates & playtest runtime (large repository) | **NOT downloaded by default.** Ask user to confirm (`--with-opengame`) or let them `git clone` later |
+
+---
+
+## Target New Studio Directory Layout
+
+```text
+new_studio/
+├── SimpleFileBrain/                  # Collective human (*.txt) + agent (*.md) memory
+│   ├── Readme.txt                    # Bundled human-AI symbiosis manual
+│   ├── 人机共享.txt                   # Human anchor: workspace & repo paths
+│   ├── 工作室工程目录架构.txt          # Human anchor: directory & roster outline
+│   ├── 常用资源.md                    # Shared repo URLs & free/commercial resource index
+│   ├── docsRules/                    # Bundled full agent discipline rules
+│   │   ├── Agent工作纪律.md
+│   │   └── Agent代码工程纪律.md
+│   ├── Agent_Inbox/                  # README.md + board.md + inbox-<RoleId>.md
+│   ├── Human_AI_Sync_Info/           # Sync logs for every studio role
+│   ├── ProjectManager/               # PM schedules, plans & acceptance audits
+│   ├── EngineDev/                    # Engine roadmap & milestone specs
+│   ├── AssetDev/                     # Asset catalog conventions & pipeline specs
+│   └── WorldLore/                    # (Optional, --with-world-writer) IP canon & novel drafts
+├── FTEngine/                         # https://github.com/redcool/FTEngine.git
+├── FTCommonTools/                    # https://github.com/redcool/FTCommonTools.git
+├── SharedAssets/                     # Local-only shared asset pool (NEVER a Git repo)
+├── opengame/                         # (Optional, large) https://github.com/nexu-io/opengame.git
+└── <GameA>/, <GameB>/ ...            # Optional L4 full-stack game repositories
+```
+
+---
+
+## Core Design Philosophy
+
+1. **Star-Topology Control (Eliminate Multi-Window Bottlenecks)**
+   - **Human Owner**: Sets direction, discusses details with PM, makes key decisions, and approves cross-project dispatches.
+   - **Project Manager (`PM`)**: Lightweight, always-responsive hub focused strictly on decision framing, task decomposition, priority scheduling, and independent milestone acceptance. Never edits game or engine source code directly.
+   - **Three Orthogonal Platform Pillars**:
+     - `FTEngineMaster`: Pure runtime engine modules (`FTCommonTools` L1/L2 zero-coupling bricks + `FTEngine` L3 framework-bound components).
+     - `AssetDev`: Sole writer of local `SharedAssets/` + offline asset conversion/decimation/baking pipelines (`FTCommonTools` offline tools).
+     - `ToolsDev`: Remote control gateway, file-bus tooling, CI, and unified cross-platform packaging shells (e.g., Steam Tauri + Mobile Capacitor).
+   - **Optional IP / Novel Role (`WorldWriter`)**: Enable via `--with-world-writer` when the studio writes long-form novels or maintains a shared IP canon across >= 2 games (keeps heavy creative writing orthogonal to lightweight `PM` scheduling).
+   - **Full-Stack Game Agents**: One autonomous agent per game repository (end-to-end data tables, simulation, rendering, UI, unit tests).
+
+2. **Dual-Layer Shared Memory (`SimpleFileBrain/`)**
+   - **Human `*.txt`**: High-level direction anchors and coarse outlines (`Readme.txt`, `人机共享.txt`, `工作室工程目录架构.txt`). Agents read them and never overwrite them.
+   - **Agent `*.md`**: Detailed architecture manuals, living sync logs (`Human_AI_Sync_Info/`), acceptance records, and IP/design bibles.
+
+3. **File-Based Work-Order Bus (`SimpleFileBrain/Agent_Inbox/`)**
+   - Cross-agent requests flow strictly through structured Markdown tickets (`PENDING` -> `DISPATCHED` -> `DONE` / `REJECTED`) in `inbox-<RoleId>.md`, summarized in `board.md`.
+
+For deep architectural rationale, read:
+- [Architecture & Role Boundaries](./references/architecture-and-roles.md)
+- [Inbox Bus Protocol](./references/inbox-bus-protocol.md)
+- [Role Onboarding Prompt Pack](./references/prompt-pack.md)
+
+---
+
+## Step-by-Step Reconstruction Workflow
+
+### Step 1: Gather Minimal Studio Inputs
+Ask the user only for what is missing (do not guess):
+1. Target root directory for `new_studio` (all internal paths must remain relative to this root).
+2. Studio / IP name (e.g., `FTStudio`).
+3. Optional initial game project IDs (e.g., `GameAction,GameRPG`), or omit to build the clean platform studio first.
+4. Whether to download the large **`opengame`** repository now (`https://github.com/nexu-io/opengame.git`) — **default is NO**; wait for explicit user confirmation before passing `--with-opengame`, or let the user pull it later.
+5. Whether the studio needs a dedicated **`WorldWriter`** agent (`--with-world-writer`) for long-form novel / shared IP worldbuilding.
+
+### Step 2: Run the Zero-Dependency Bootstrap Script
+Run the bundled Node 18+ scaffold generator (copies bundled `docsRules/` + `Readme.txt`, builds `SimpleFileBrain/`, clones `FTEngine` & `FTCommonTools`, creates `SharedAssets/`, and skips `opengame` unless explicitly confirmed):
+
+```bash
+# Standard studio bootstrap (clones FTEngine & FTCommonTools; skips large opengame by default)
+node ./scripts/bootstrap-studio.mjs --target <new_studio_dir> --studio <StudioName> --games <GameA,GameB>
+```
+
+Optional flags:
+- `--with-opengame`: Clone `https://github.com/nexu-io/opengame.git` into `<target>/opengame` (only pass after user confirms!).
+- `--with-world-writer`: Add dedicated `WorldWriter` role (`SimpleFileBrain/WorldLore/`, inbox, and sync log).
+- `--skip-clone`: Generate offline skeleton without running `git clone` (creates placeholder `README.md` with exact `git clone` commands).
+- `--init-git`: Initialize local `main` Git repositories for each game project under `--games` (never initializes `SharedAssets/`).
+- `--dry-run`: Print planned files and clones without writing to disk.
+
+### Step 3: Verify the Generated Studio Skeleton
+Before handing the workspace to the user, verify:
+1. `SimpleFileBrain/Readme.txt` and `SimpleFileBrain/docsRules/` (`Agent工作纪律.md` + `Agent代码工程纪律.md`) were copied completely.
+2. `SimpleFileBrain/Agent_Inbox/board.md` lists `PM`, `FTEngineMaster`, `AssetDev`, `ToolsDev`, optional `WorldWriter`, and every game agent, each with matching `inbox-*.md` and `Human_AI_Sync_Info/` sync log.
+3. `FTEngine/` and `FTCommonTools/` are cloned (or have clear manual `git clone` instructions if `--skip-clone`).
+4. `opengame/` was **not** downloaded unless explicitly confirmed; provide the manual command `git clone https://github.com/nexu-io/opengame.git opengame` for later use.
+5. `SharedAssets/` is **not** a Git repository.
+
+### Step 4: Activate Roles in Order
+Provide the user with copy-paste onboarding prompts from [prompt-pack.md](./references/prompt-pack.md):
+1. **`PM`** first: Audits workspace, refreshes `board.md`, aligns priorities with the human owner.
+2. **`FTEngineMaster` & `AssetDev`** next: Align `FTCommonTools` / `FTEngine` baselines and `SharedAssets/catalog.json`.
+3. **`ToolsDev`**, optional **`WorldWriter`**, and **Game Agents**: Plug into `Agent_Inbox/` and consume platform repos read-only.
+
+---
+
+## Non-Negotiable Governance Redlines
+
+- **No Physical Deletion**: Move obsolete files into each repo's `.trash/`.
+- **Clean Repo Roots**: Put all temporary logs, probes, and build outputs in `tmp/`.
+- **Commercial Asset Isolation**: Raw packs and converted `SharedAssets/` stay local (never committed to public Git repos); every game must degrade gracefully to procedural placeholders when commercial assets are absent.
+- **Expansion Threshold (Anti-Bloat Rule)**: Never split a new permanent agent unless all 3 conditions hold: (a) serves >= 2 projects continuously, (b) orthogonal cadence that clashes with an existing role, and (c) requires a single-writer ownership boundary.
