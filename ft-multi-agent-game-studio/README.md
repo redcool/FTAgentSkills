@@ -56,7 +56,8 @@ ft-multi-agent-game-studio/
 │           ├── Agent工作纪律.md            # Complete studio work discipline
 │           └── Agent代码工程纪律.md        # Complete engineering discipline
 ├── scripts/
-│   └── bootstrap-studio.mjs               # Zero-dependency Node 18+ studio bootstrap CLI
+│   ├── bootstrap-studio.mjs               # Zero-dependency Node 18+ studio bootstrap CLI
+│   └── spawn-studio-sessions.mjs          # One-command batch session launcher (AG ConversationService + fallback)
 └── references/
     ├── architecture-and-roles.md          # L1/L2/L3/L4 layering, memory rules & anti-bloat gate
     ├── inbox-bus-protocol.md              # File-based ticket bus (PENDING/DISPATCHED/DONE/REJECTED)
@@ -91,6 +92,20 @@ node scripts/bootstrap-studio.mjs --target ./new_studio --studio MyStudio --game
 # Offline mode (skip git clone and emit placeholder READMEs with manual clone commands)
 node scripts/bootstrap-studio.mjs --target ./new_studio --studio MyStudio --skip-clone
 ```
+
+### 3. Batch-Spawn All Studio Agent Sessions (One Command)
+
+```bash
+# Preview planned role sessions
+node scripts/spawn-studio-sessions.mjs --target ./new_studio --dry-run
+
+# Create titled, deduplicated idle sessions for every role in Antigravity (zero quota burst)
+node scripts/spawn-studio-sessions.mjs --target ./new_studio
+
+# Or create and immediately start specific roles (e.g., QA / AssetDev / FTEngineMaster)
+node scripts/spawn-studio-sessions.mjs --target ./new_studio --start FTEngineMaster,AssetDev,QA --model pro
+```
+*(Outside Antigravity, the script automatically prints copy-paste onboarding prompts for every role.)*
 
 ## License
 

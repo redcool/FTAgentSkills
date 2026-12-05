@@ -58,7 +58,8 @@ ft-multi-agent-game-studio/
 │           ├── Agent工作纪律.md            # 完整 Agent 工作纪律
 │           └── Agent代码工程纪律.md        # 完整 Agent 代码工程纪律
 ├── scripts/
-│   └── bootstrap-studio.mjs               # 零依赖 Node 18+ 一键建站脚本
+│   ├── bootstrap-studio.mjs               # 零依赖 Node 18+ 一键建站脚本
+│   └── spawn-studio-sessions.mjs          # 零依赖一键批量建全员会话脚本（支持 AG 自动去重 + 外部平台降级）
 └── references/
     ├── architecture-and-roles.md          # L1/L2/L3/L4 分层、人机记忆规则与扩编三条件铁律
     ├── inbox-bus-protocol.md              # 文件工单总线协议（PENDING/DISPATCHED/DONE/REJECTED）
@@ -81,8 +82,8 @@ node scripts/bootstrap-studio.mjs --target ./new_studio --studio MyStudio --game
 # 2）正式创建新工作室（自动生成完整 SimpleFileBrain + 克隆 FTEngine / FTCommonTools；默认跳过大体积 opengame）
 node scripts/bootstrap-studio.mjs --target ./new_studio --studio MyStudio --games GameA,GameB --init-git
 
-# 3）如需专职世界观/小说主笔（WorldWriter）或确认一并拉取 opengame：
-node scripts/bootstrap-studio.mjs --target ./new_studio --studio MyStudio --games GameA --with-world-writer --with-opengame
+# 3）如需专职世界观/小说主笔、游戏策划高手、QA 或确认一并拉取 opengame：
+node scripts/bootstrap-studio.mjs --target ./new_studio --studio MyStudio --games GameA --with-world-writer --with-game-designer --with-qa --with-opengame
 
 # 4）离线纯骨架模式（不联网 clone，在 FTEngine / FTCommonTools 生成手动克隆指引）
 node scripts/bootstrap-studio.mjs --target ./new_studio --studio MyStudio --skip-clone
@@ -95,8 +96,18 @@ node scripts/bootstrap-studio.mjs --target ./new_studio --studio MyStudio --skip
 git clone https://github.com/nexu-io/opengame.git opengame
 ```
 
-### 4. 按顺序激活角色
-复制 [references/prompt-pack.md](./references/prompt-pack.md) 中的口令依次启动：`PM` → `FTEngineMaster` & `AssetDev` → `ToolsDev` /（可选 `WorldWriter`）/ 各游戏项目 Agent。
+### 4. 一键批量建全员会话（新用户免逐个手建！）
+```bash
+# 预览待拉起的全员会话清单（不创建）
+node scripts/spawn-studio-sessions.mjs --target ./new_studio --dry-run
+
+# 在 Antigravity 内一键批量静默建壳（自动去重、命好名、打好标签、不烧额度）
+node scripts/spawn-studio-sessions.mjs --target ./new_studio
+
+# 创建并立即唤醒指定角色直接上岗开工（也可传 --start-all）
+node scripts/spawn-studio-sessions.mjs --target ./new_studio --start FTEngineMaster,AssetDev,GameDesigner,QA --model pro
+```
+*(非 Antigravity 平台自动降级输出 [references/prompt-pack.md](./references/prompt-pack.md) 上岗口令清单。)*
 
 ## 开源协议
 

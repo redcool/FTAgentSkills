@@ -117,11 +117,22 @@ Before handing the workspace to the user, verify:
 4. `opengame/` was **not** downloaded unless explicitly confirmed; provide the manual command `git clone https://github.com/nexu-io/opengame.git opengame` for later use.
 5. `SharedAssets/` is **not** a Git repository.
 
-### Step 4: Activate Roles in Order
-Provide the user with copy-paste onboarding prompts from [prompt-pack.md](./references/prompt-pack.md):
-1. **`PM`** first: Audits workspace, refreshes `board.md`, aligns priorities with the human owner.
-2. **`FTEngineMaster` & `AssetDev`** next: Align `FTCommonTools` / `FTEngine` baselines and `SharedAssets/catalog.json`.
-3. **`ToolsDev`**, optional **`WorldWriter`**, and **Game Agents**: Plug into `Agent_Inbox/` and consume platform repos read-only.
+### Step 4: Batch-Spawn All Role Sessions (Zero Manual Clicking!)
+Instead of asking a new user to manually create 6–12 agent sessions one by one, run the bundled zero-dependency session spawner:
+
+```bash
+# Preview planned role sessions without creating (safe dry-run)
+node ./scripts/spawn-studio-sessions.mjs --target <new_studio_dir> --dry-run
+
+# Create idle titled/tagged sessions for all Antigravity roles (deduplicated, zero quota burst)
+node ./scripts/spawn-studio-sessions.mjs --target <new_studio_dir>
+
+# Create all sessions and immediately kick off selected lead roles (or pass --start-all)
+node ./scripts/spawn-studio-sessions.mjs --target <new_studio_dir> --start FTEngineMaster,AssetDev,GameDesigner,QA --model pro
+```
+
+- **On Antigravity**: Uses the local `ConversationService` (`ANTIGRAVITY_LS_ADDRESS` + `ANTIGRAVITY_CSRF_TOKEN`) with `ListConversations` deduplication (`ft-role:<RoleId>` tag) so re-running never creates duplicate sessions.
+- **On other runtimes (Claude Code / Codex / OpenCode / DSH)**: Automatically degrades to printing ready-to-paste onboarding prompts from [prompt-pack.md](./references/prompt-pack.md) in recommended activation order (`PM` -> `FTEngineMaster` & `AssetDev` -> `ToolsDev` / `WorldWriter` / `GameDesigner` / `QA` / Game Agents).
 
 ---
 
