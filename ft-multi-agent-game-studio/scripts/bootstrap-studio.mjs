@@ -13,8 +13,8 @@
  *
  * 用法：
  *   node bootstrap-studio.mjs --target <dir> [--studio FTStudio] [--games GameA,GameB]
- *                             [--with-opengame] [--with-world-writer] [--skip-clone]
- *                             [--init-git] [--dry-run]
+ *                             [--with-opengame] [--with-world-writer] [--with-game-designer]
+ *                             [--skip-clone] [--init-git] [--dry-run]
  */
 
 import { execFileSync } from 'node:child_process';
@@ -56,6 +56,7 @@ function parseArguments(argv) {
     games: [],
     withOpengame: false,
     withWorldWriter: false,
+    withGameDesigner: false,
     skipClone: false,
     initGit: false,
     dryRun: false,
@@ -79,6 +80,8 @@ function parseArguments(argv) {
       parsed.withOpengame = true;
     } else if (token === '--with-world-writer') {
       parsed.withWorldWriter = true;
+    } else if (token === '--with-game-designer') {
+      parsed.withGameDesigner = true;
     } else if (token === '--skip-clone') {
       parsed.skipClone = true;
     } else if (token === '--init-git') {
@@ -114,7 +117,7 @@ async function copyTemplateFileSafe(relativeTemplatePath, destinationPath, dryRu
   await writeSafeFile(destinationPath, content, dryRun, summary);
 }
 
-function buildRoleList(games, withWorldWriter) {
+function buildRoleList(games, withWorldWriter, withGameDesigner) {
   const coreRoles = [
     {
       id: 'PM',
@@ -153,6 +156,16 @@ function buildRoleList(games, withWorldWriter) {
       category: 'IP 世界观与小说部',
       repo: 'SimpleFileBrain/WorldLore',
       syncFile: 'Agent同步状态-世界观主笔.md',
+    });
+  }
+
+  if (withGameDesigner) {
+    coreRoles.push({
+      id: 'GameDesigner',
+      label: '游戏策划高手',
+      category: '玩法与视频切片策划部',
+      repo: 'SimpleFileBrain/GameDesign',
+      syncFile: 'Agent同步状态-游戏策划高手.md',
     });
   }
 
@@ -200,13 +213,16 @@ function buildHumanSharedInfoTxt(studioName) {
 `;
 }
 
-function buildHumanArchitectureTxt(studioName, games, withWorldWriter) {
+function buildHumanArchitectureTxt(studioName, games, withWorldWriter, withGameDesigner) {
   const gameSection =
     games.length > 0
       ? games.map((gameId) => `## ${gameId}\n    有: ${gameId}(主agent)`).join('\n')
       : '## （待新建游戏项目时补充）';
 
-  const loreLine = withWorldWriter ? '\n    WorldLore：世界观与小说正典目录（WorldWriter 维护）' : '';
+  const extraLines = [
+    withWorldWriter ? '\n    WorldLore：世界观与小说正典目录（WorldWriter 维护）' : '',
+    withGameDesigner ? '\n    GameDesign：玩法切片与数值策划目录（GameDesigner 维护）' : '',
+  ].join('');
 
   return `# ${studioName} 工作室工程目录架构（人类大纲锚点）
 
@@ -234,7 +250,7 @@ SimpleFileBrain
     docsRules：全员工作与代码工程纪律
     Agent_Inbox：跨 Agent 文件工单总线与全局看板
     Human_AI_Sync_Info：各角色同步状态档案
-    ProjectManager / EngineDev / AssetDev：部门专题文档${loreLine}
+    ProjectManager / EngineDev / AssetDev：部门专题文档${extraLines}
 
 # 游戏项目信息
 ${gameSection}
@@ -378,7 +394,7 @@ function initializeGitRepository(repoPath) {
 
 async function runBootstrap() {
   const config = parseArguments(process.argv.slice(2));
-  const roles = buildRoleList(config.games, config.withWorldWriter);
+  const roles = buildRoleList(config.games, config.withWorldWriter, config.withGameDesigner);
   const summary = {
     created: [],
     skipped: [],
@@ -417,7 +433,12 @@ async function runBootstrap() {
   );
   await writeSafeFile(
     path.join(root, 'SimpleFileBrain', '工作室工程目录架构.txt'),
-    buildHumanArchitectureTxt(config.studioName, config.games, config.withWorldWriter),
+    buildHumanArchitectureTxt(
+      config.studioName,
+      config.games,
+      config.withWorldWriter,
+      config.withGameDesigner
+    ),
     config.dryRun,
     summary
   );
@@ -449,6 +470,14 @@ async function runBootstrap() {
     await writeSafeFile(
       path.join(root, 'SimpleFileBrain', 'WorldLore', 'Readme.md'),
       `# 世界观与小说正典目录（${config.studioName}）\n\n由 \`WorldWriter\` 独占维护：存放正典时间线、人物志、地理志、怪物设定与小说分章手稿；各游戏项目只读引用。\n`,
+      config.dryRun,
+      summary
+    );
+  }
+  if (config.withGameDesigner) {
+    await writeSafeFile(
+      path.join(root, 'SimpleFileBrain', 'GameDesign', 'Readme.md'),
+      `# 游戏策划设计中心（${config.studioName}）\n\n由 \`GameDesigner\` 独占维护：存放各游戏可执行切片设计包、数值草案与试玩切片视频提示词；高清关键帧与视频存 \`SharedAssets/design-slices/\`（不入 Git）。\n`,
       config.dryRun,
       summary
     );
@@ -502,7 +531,7 @@ async function runBootstrap() {
     summary
   );
   if (!config.dryRun) {
-    for (const subDirectory of ['raw', 'glb', 'textures', 'audio']) {
+    for (const subDirectory of ['raw', 'glb', 'textures', 'audio', 'design-slices']) {
       await mkdir(path.join(root, 'SharedAssets', subDirectory), { recursive: true });
     }
   }
@@ -572,6 +601,7 @@ async function runBootstrap() {
         targetDirectory: root,
         dryRun: config.dryRun,
         withWorldWriter: config.withWorldWriter,
+        withGameDesigner: config.withGameDesigner,
         roleCount: roles.length,
         createdCount: summary.created.length,
         skippedCount: summary.skipped.length,

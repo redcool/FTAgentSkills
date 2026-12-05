@@ -42,7 +42,8 @@ new_studio/
 │   ├── ProjectManager/               # PM schedules, plans & acceptance audits
 │   ├── EngineDev/                    # Engine roadmap & milestone specs
 │   ├── AssetDev/                     # Asset catalog conventions & pipeline specs
-│   └── WorldLore/                    # (Optional, --with-world-writer) IP canon & novel drafts
+│   ├── WorldLore/                    # (Optional, --with-world-writer) IP canon & novel drafts
+│   └── GameDesign/                   # (Optional, --with-game-designer) Playable slice specs & video prompts
 ├── FTEngine/                         # https://github.com/redcool/FTEngine.git
 ├── FTCommonTools/                    # https://github.com/redcool/FTCommonTools.git
 ├── SharedAssets/                     # Local-only shared asset pool (NEVER a Git repo)
@@ -62,6 +63,7 @@ new_studio/
      - `AssetDev`: Sole writer of local `SharedAssets/` + offline asset conversion/decimation/baking pipelines (`FTCommonTools` offline tools).
      - `ToolsDev`: Remote control gateway, file-bus tooling, CI, and unified cross-platform packaging shells (e.g., Steam Tauri + Mobile Capacitor).
    - **Optional IP / Novel Role (`WorldWriter`)**: Enable via `--with-world-writer` when the studio writes long-form novels or maintains a shared IP canon across >= 2 games (keeps heavy creative writing orthogonal to lightweight `PM` scheduling).
+   - **Optional Game Design Role (`GameDesigner`)**: Enable via `--with-game-designer` when >= 2 games move from technical prototypes into gameplay/level/economy depth. Uses **Video-First Playable Slices** (keyframes + 5–10s gameplay slice video stored in `SharedAssets/design-slices/` + 1-page spec/CSV in `SimpleFileBrain/GameDesign/`) so `AssetDev` and game agents align rapidly without text ambiguity.
    - **Full-Stack Game Agents**: One autonomous agent per game repository (end-to-end data tables, simulation, rendering, UI, unit tests).
 
 2. **Dual-Layer Shared Memory (`SimpleFileBrain/`)**
@@ -99,6 +101,7 @@ node ./scripts/bootstrap-studio.mjs --target <new_studio_dir> --studio <StudioNa
 Optional flags:
 - `--with-opengame`: Clone `https://github.com/nexu-io/opengame.git` into `<target>/opengame` (only pass after user confirms!).
 - `--with-world-writer`: Add dedicated `WorldWriter` role (`SimpleFileBrain/WorldLore/`, inbox, and sync log).
+- `--with-game-designer`: Add dedicated `GameDesigner` role (`SimpleFileBrain/GameDesign/`, `SharedAssets/design-slices/`, inbox, and sync log).
 - `--skip-clone`: Generate offline skeleton without running `git clone` (creates placeholder `README.md` with exact `git clone` commands).
 - `--init-git`: Initialize local `main` Git repositories for each game project under `--games` (never initializes `SharedAssets/`).
 - `--dry-run`: Print planned files and clones without writing to disk.
