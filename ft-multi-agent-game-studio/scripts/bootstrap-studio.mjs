@@ -14,7 +14,7 @@
  * 用法：
  *   node bootstrap-studio.mjs --target <dir> [--studio FTStudio] [--games GameA,GameB]
  *                             [--with-opengame] [--with-world-writer] [--with-game-designer]
- *                             [--skip-clone] [--init-git] [--dry-run]
+ *                             [--with-qa] [--skip-clone] [--init-git] [--dry-run]
  */
 
 import { execFileSync } from 'node:child_process';
@@ -57,6 +57,7 @@ function parseArguments(argv) {
     withOpengame: false,
     withWorldWriter: false,
     withGameDesigner: false,
+    withQa: false,
     skipClone: false,
     initGit: false,
     dryRun: false,
@@ -82,6 +83,8 @@ function parseArguments(argv) {
       parsed.withWorldWriter = true;
     } else if (token === '--with-game-designer') {
       parsed.withGameDesigner = true;
+    } else if (token === '--with-qa') {
+      parsed.withQa = true;
     } else if (token === '--skip-clone') {
       parsed.skipClone = true;
     } else if (token === '--init-git') {
@@ -117,7 +120,7 @@ async function copyTemplateFileSafe(relativeTemplatePath, destinationPath, dryRu
   await writeSafeFile(destinationPath, content, dryRun, summary);
 }
 
-function buildRoleList(games, withWorldWriter, withGameDesigner) {
+function buildRoleList(games, withWorldWriter, withGameDesigner, withQa) {
   const coreRoles = [
     {
       id: 'PM',
@@ -169,6 +172,16 @@ function buildRoleList(games, withWorldWriter, withGameDesigner) {
     });
   }
 
+  if (withQa) {
+    coreRoles.push({
+      id: 'QA',
+      label: '测试与发行高手',
+      category: '独立测试与发行门禁部',
+      repo: 'SimpleFileBrain/QA',
+      syncFile: 'Agent同步状态-QA.md',
+    });
+  }
+
   const gameRoles = games.map((gameId) => ({
     id: gameId,
     label: gameId,
@@ -213,7 +226,7 @@ function buildHumanSharedInfoTxt(studioName) {
 `;
 }
 
-function buildHumanArchitectureTxt(studioName, games, withWorldWriter, withGameDesigner) {
+function buildHumanArchitectureTxt(studioName, games, withWorldWriter, withGameDesigner, withQa) {
   const gameSection =
     games.length > 0
       ? games.map((gameId) => `## ${gameId}\n    有: ${gameId}(主agent)`).join('\n')
@@ -222,6 +235,7 @@ function buildHumanArchitectureTxt(studioName, games, withWorldWriter, withGameD
   const extraLines = [
     withWorldWriter ? '\n    WorldLore：世界观与小说正典目录（WorldWriter 维护）' : '',
     withGameDesigner ? '\n    GameDesign：玩法切片与数值策划目录（GameDesigner 维护）' : '',
+    withQa ? '\n    QA：独立测试报告、刁钻用例与发行检查表目录（QA 维护）' : '',
   ].join('');
 
   return `# ${studioName} 工作室工程目录架构（人类大纲锚点）
@@ -394,7 +408,12 @@ function initializeGitRepository(repoPath) {
 
 async function runBootstrap() {
   const config = parseArguments(process.argv.slice(2));
-  const roles = buildRoleList(config.games, config.withWorldWriter, config.withGameDesigner);
+  const roles = buildRoleList(
+    config.games,
+    config.withWorldWriter,
+    config.withGameDesigner,
+    config.withQa
+  );
   const summary = {
     created: [],
     skipped: [],
@@ -437,7 +456,8 @@ async function runBootstrap() {
       config.studioName,
       config.games,
       config.withWorldWriter,
-      config.withGameDesigner
+      config.withGameDesigner,
+      config.withQa
     ),
     config.dryRun,
     summary
@@ -478,6 +498,14 @@ async function runBootstrap() {
     await writeSafeFile(
       path.join(root, 'SimpleFileBrain', 'GameDesign', 'Readme.md'),
       `# 游戏策划设计中心（${config.studioName}）\n\n由 \`GameDesigner\` 独占维护：存放各游戏可执行切片设计包、数值草案与试玩切片视频提示词；高清关键帧与视频存 \`SharedAssets/design-slices/\`（不入 Git）。\n`,
+      config.dryRun,
+      summary
+    );
+  }
+  if (config.withQa) {
+    await writeSafeFile(
+      path.join(root, 'SimpleFileBrain', 'QA', 'Readme.md'),
+      `# 测试与发行中心（${config.studioName}）\n\n由 \`QA\` 独占维护（只测不改业务代码）：存放刁钻玩法用例库、实机测试报告、Bug 复现单与跨端发行检查表。\n`,
       config.dryRun,
       summary
     );
@@ -602,6 +630,7 @@ async function runBootstrap() {
         dryRun: config.dryRun,
         withWorldWriter: config.withWorldWriter,
         withGameDesigner: config.withGameDesigner,
+        withQa: config.withQa,
         roleCount: roles.length,
         createdCount: summary.created.length,
         skippedCount: summary.skipped.length,
