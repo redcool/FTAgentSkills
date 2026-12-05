@@ -37,11 +37,35 @@ export const STUDIO_GITHUB_REPOSITORIES = Object.freeze({
     cloneByDefault: true,
     description: 'L1 / L2 零引擎耦合纯逻辑模块库与离线资产构建工具链',
   },
+  FTAgentSkills: {
+    directoryName: 'FTAgentSkills',
+    url: 'https://github.com/redcool/FTAgentSkills.git',
+    cloneByDefault: false,
+    description: '工作室标准 Agent 技能包仓库（含本工作室脚手架与协作规范）',
+  },
+  dshRemote: {
+    directoryName: 'dsh-remote',
+    url: 'https://github.com/redcool/dsh-remote-ngrok.git',
+    cloneByDefault: false,
+    description: '远程手机/Web 总控网关（/hub、/ag、文件记忆交接、工单总线与自治驱动器）',
+  },
+  Forma: {
+    directoryName: 'Forma',
+    url: 'https://github.com/wrong-nebula/forma.git',
+    cloneByDefault: false,
+    description: 'Rust 轻量无头硬表面 3D 建模 CLI/MCP（GPL-3.0：仅限 AssetDev 离线产出 .glb 与四视图预览，严禁嵌入游戏/引擎运行期）',
+  },
   opengame: {
     directoryName: 'opengame',
     url: 'https://github.com/nexu-io/opengame.git',
     cloneByDefault: false,
     description: 'OpenGame 模板与试玩平台基座（包体较大，默认不自动下载，待用户确认后下载或自行 pull）',
+  },
+  SimpleMCPServerDocs: {
+    directoryName: 'SimpleMCPServer',
+    url: 'https://github.com/redcool/SimpleMCPServer',
+    cloneByDefault: false,
+    description: 'docsRules 工程与工作纪律上游参考仓库（规则已随本技能内置模板拷贝）',
   },
 });
 
@@ -218,7 +242,11 @@ function buildHumanSharedInfoTxt(studioName) {
 - 主工作根目录：当前工作室根目录（全部文档与脚本统一使用相对路径）
 - FTCommonTools（L1/L2 公共零件与离线管线）：${STUDIO_GITHUB_REPOSITORIES.FTCommonTools.url}
 - FTEngine（L3 宽基组件化引擎构件）：${STUDIO_GITHUB_REPOSITORIES.FTEngine.url}
+- FTAgentSkills（工作室 Agent 技能包集合）：${STUDIO_GITHUB_REPOSITORIES.FTAgentSkills.url}
+- dsh-remote（手机/Web 远程总控、工单总线与自治驱动网关）：${STUDIO_GITHUB_REPOSITORIES.dshRemote.url}
+- Forma（Rust 无头硬表面建模，GPL-3.0 仅离线产出 .glb，严禁进运行期）：${STUDIO_GITHUB_REPOSITORIES.Forma.url}
 - opengame（模板与试玩基座，包体较大默认按需下载）：${STUDIO_GITHUB_REPOSITORIES.opengame.url}
+- docsRules 上游参考：${STUDIO_GITHUB_REPOSITORIES.SimpleMCPServerDocs.url}
 
 ## 2 本地商业/共享资源信息（严禁提交公开 Git 仓库）
 - 本工作区共享资产池：./SharedAssets（由 AssetDev 独占写入，各游戏只读挂载）
@@ -280,7 +308,11 @@ function buildCommonResourcesMarkdown() {
 | --- | --- | --- | --- |
 | \`FTEngine\` | ${STUDIO_GITHUB_REPOSITORIES.FTEngine.url} | L3 宽基 Three.js 组件化引擎构件库 | 默认克隆 |
 | \`FTCommonTools\` | ${STUDIO_GITHUB_REPOSITORIES.FTCommonTools.url} | L1/L2 零耦合模块与离线资产管线 | 默认克隆 |
+| \`FTAgentSkills\` | ${STUDIO_GITHUB_REPOSITORIES.FTAgentSkills.url} | 工作室流程与专项 Agent 技能包集合 | 按需克隆 |
+| \`dsh-remote\` | ${STUDIO_GITHUB_REPOSITORIES.dshRemote.url} | 远程管理网关（\`/hub\` \`/ag\` 工单总线与自治驱动器） | 按需克隆（推荐独立目录部署） |
+| \`Forma\` | ${STUDIO_GITHUB_REPOSITORIES.Forma.url} | Rust 无头硬表面建模（⚠️ \`GPL-3.0\`，**仅限 \`AssetDev\` 离线产出 \`.glb\`，严禁入运行期**） | 按需浅克隆（\`--depth 1\`） |
 | \`opengame\` | ${STUDIO_GITHUB_REPOSITORIES.opengame.url} | OpenGame 游戏模板与试玩基座（包体较大） | **默认不下载**，确认后传 \`--with-opengame\` 或手动 \`git clone ${STUDIO_GITHUB_REPOSITORIES.opengame.url} opengame\` |
+| \`docsRules\` 上游 | ${STUDIO_GITHUB_REPOSITORIES.SimpleMCPServerDocs.url} | 全员工程与工作纪律上游参考（已随本技能内置模板拷贝） | 参考来源 |
 
 ## 常用免费工具与素材参考
 

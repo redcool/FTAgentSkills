@@ -8,11 +8,15 @@
 
 ## 🔗 引用的核心 GitHub 开源仓库
 
-| 工作室目录 | GitHub 仓库地址 | 定位与职责 | 默认拉取策略 |
+| 工作室目录 / 工具 | GitHub 仓库地址 | 定位与职责 | 默认拉取策略 |
 | --- | --- | --- | --- |
 | `FTEngine` | https://github.com/redcool/FTEngine.git | L3 宽基 Three.js（WebGL2 / WebGPU 双轨）组件化引擎构件库 | 默认克隆（离线可传 `--skip-clone`） |
 | `FTCommonTools` | https://github.com/redcool/FTCommonTools.git | L1 / L2 零耦合纯逻辑模块库与离线资产构建管线 | 默认克隆（离线可传 `--skip-clone`） |
+| `FTAgentSkills` | https://github.com/redcool/FTAgentSkills.git | 工作室标准流程与专项 Agent 技能包仓库 | 按需克隆至工作区或 `~/.agents/skills/` |
+| `dsh-remote` | https://github.com/redcool/dsh-remote-ngrok.git | 手机/Web 远程总控网关（`/hub`、`/ag`、记忆交接、工单总线与有界自治驱动器） | 按需克隆（推荐独立部署配合远程管理） |
+| `Forma` | https://github.com/wrong-nebula/forma.git | Rust 轻量无头硬表面 3D 建模 CLI/MCP（⚠️ `GPL-3.0`，**仅限 `AssetDev` 离线产出 `.glb` 与四视图，严禁嵌入游戏/引擎运行期**） | 按需浅克隆（`--depth 1`） |
 | `opengame` | https://github.com/nexu-io/opengame.git | OpenGame 游戏模板与试玩平台基座（包体较大） | **默认不下载**；等人类确认后传 `--with-opengame` 下载，或后续自行 `git clone` |
+| `SimpleMCPServer`（规则上游） | https://github.com/redcool/SimpleMCPServer | 全员 `docsRules` 工程与工作纪律上游参考（已随本技能内置模板拷贝） | 参考来源 |
 
 ---
 
@@ -59,7 +63,8 @@ ft-multi-agent-game-studio/
 │           └── Agent代码工程纪律.md        # 完整 Agent 代码工程纪律
 ├── scripts/
 │   ├── bootstrap-studio.mjs               # 零依赖 Node 18+ 一键建站脚本
-│   └── spawn-studio-sessions.mjs          # 零依赖一键批量建全员会话脚本（支持 AG 自动去重 + 外部平台降级）
+│   ├── spawn-studio-sessions.mjs          # 零依赖一键批量建全员会话脚本（支持 AG 自动去重 + 外部平台降级）
+│   └── notify-agent.mjs                   # 波浪式跨 Agent 唤醒脚本（先写 .md 再唤醒目标 Agent 读取开工）
 └── references/
     ├── architecture-and-roles.md          # L1/L2/L3/L4 分层、人机记忆规则与扩编三条件铁律
     ├── inbox-bus-protocol.md              # 文件工单总线协议（PENDING/DISPATCHED/DONE/REJECTED）
@@ -107,7 +112,13 @@ node scripts/spawn-studio-sessions.mjs --target ./new_studio
 # 创建并立即唤醒指定角色直接上岗开工（也可传 --start-all）
 node scripts/spawn-studio-sessions.mjs --target ./new_studio --start FTEngineMaster,AssetDev,GameDesigner,QA --model pro
 ```
-*(非 Antigravity 平台自动降级输出 [references/prompt-pack.md](./references/prompt-pack.md) 上岗口令清单。)*
+### 5. 波浪式跨 Agent 协作唤醒（先写 `.md`，再调脚本唤醒）
+```bash
+# 唤醒已有空闲角色会话读取最新收件箱并开工（--async 后台异步触发，自动跳过忙碌中会话）
+node scripts/notify-agent.mjs --target ./new_studio --to ToolsDev --ticket T-20261205-016 --async
+```
+
+> **绝对红线**：白班与夜班均**严禁物理删除任何文件**，所有删除一律移入对应仓库的 `.trash/` 目录。
 
 ## 开源协议
 

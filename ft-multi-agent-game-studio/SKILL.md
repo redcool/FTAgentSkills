@@ -17,11 +17,15 @@ Use this skill to rapidly reconstruct a lean, production-tested multi-agent game
 
 Every new studio pulls from these canonical open-source bases:
 
-| Directory | GitHub Repository URL | Role | Default Download Behavior |
+| Directory / Tool | GitHub Repository URL | Role | Default Download Behavior |
 | --- | --- | --- | --- |
 | `FTEngine` | `https://github.com/redcool/FTEngine.git` | L3 modular Three.js (WebGL2 / WebGPU) engine components | Cloned by default (skip offline via `--skip-clone`) |
 | `FTCommonTools` | `https://github.com/redcool/FTCommonTools.git` | L1 / L2 zero-coupling pure logic modules & offline asset pipelines | Cloned by default (skip offline via `--skip-clone`) |
+| `FTAgentSkills` | `https://github.com/redcool/FTAgentSkills.git` | Studio workflow & specialized Agent Skills collection | Optional clone into workspace or global `~/.agents/skills/` |
+| `dsh-remote` | `https://github.com/redcool/dsh-remote-ngrok.git` | Remote mobile/Web hub (`/hub`, `/ag`), Inbox Bus UI & Bounded Auto-Driver | Optional clone (typically deployed alongside workspace for remote control) |
+| `Forma` | `https://github.com/wrong-nebula/forma.git` | Pure-Rust headless hard-surface 3D modeling CLI/MCP (`GPL-3.0`: **offline `.glb` production by `AssetDev` only — NEVER embed in runtime!**) | Optional shallow clone (`git clone --depth 1`) |
 | `opengame` | `https://github.com/nexu-io/opengame.git` | OpenGame game templates & playtest runtime (large repository) | **NOT downloaded by default.** Ask user to confirm (`--with-opengame`) or let them `git clone` later |
+| `SimpleMCPServer` (`docsRules` upstream) | `https://github.com/redcool/SimpleMCPServer` | Upstream reference for studio work & engineering discipline rules (bundled inside `templates/SimpleFileBrain/docsRules/`) | Reference only |
 
 ---
 
@@ -134,11 +138,19 @@ node ./scripts/spawn-studio-sessions.mjs --target <new_studio_dir> --start FTEng
 - **On Antigravity**: Uses the local `ConversationService` (`ANTIGRAVITY_LS_ADDRESS` + `ANTIGRAVITY_CSRF_TOKEN`) with `ListConversations` deduplication (`ft-role:<RoleId>` tag) so re-running never creates duplicate sessions.
 - **On other runtimes (Claude Code / Codex / OpenCode / DSH)**: Automatically degrades to printing ready-to-paste onboarding prompts from [prompt-pack.md](./references/prompt-pack.md) in recommended activation order (`PM` -> `FTEngineMaster` & `AssetDev` -> `ToolsDev` / `WorldWriter` / `GameDesigner` / `QA` / Game Agents).
 
+### Step 5: Wave-Style Cross-Agent Notification (`Write .md -> Notify Target`)
+Follow `SimpleFileBrain/Readme.txt`: agents always communicate via Markdown files first, then optionally trigger a bounded wake-up script so work ripples forward like a wave without manual human nudging:
+
+```bash
+# Wake an existing idle role session to read its latest inbox / target md
+node ./scripts/notify-agent.mjs --target <new_studio_dir> --to ToolsDev --ticket T-20261205-016 --async
+```
+
 ---
 
 ## Non-Negotiable Governance Redlines
 
-- **No Physical Deletion**: Move obsolete files into each repo's `.trash/`.
+- **STRICT Prohibition on Physical Deletion (Day & Night)**: NEVER run `rm -rf` or physically delete any file/directory. Move every deleted/obsolete item into each repository's `.trash/` directory.
 - **Clean Repo Roots**: Put all temporary logs, probes, and build outputs in `tmp/`.
 - **Commercial Asset Isolation**: Raw packs and converted `SharedAssets/` stay local (never committed to public Git repos); every game must degrade gracefully to procedural placeholders when commercial assets are absent.
 - **Expansion Threshold (Anti-Bloat Rule)**: Never split a new permanent agent unless all 3 conditions hold: (a) serves >= 2 projects continuously, (b) orthogonal cadence that clashes with an existing role, and (c) requires a single-writer ownership boundary.

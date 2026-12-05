@@ -8,11 +8,15 @@
 
 ## 🔗 Referenced Open-Source Repositories
 
-| Directory | GitHub Repository | Description | Default Behavior |
+| Directory / Tool | GitHub Repository | Description | Default Behavior |
 | --- | --- | --- | --- |
 | `FTEngine` | https://github.com/redcool/FTEngine.git | L3 modular Three.js (WebGL2 / WebGPU) engine components | Cloned by default |
 | `FTCommonTools` | https://github.com/redcool/FTCommonTools.git | L1 / L2 zero-coupling pure logic bricks & offline asset pipelines | Cloned by default |
+| `FTAgentSkills` | https://github.com/redcool/FTAgentSkills.git | Studio workflow & specialized Agent Skills repository | Optional clone |
+| `dsh-remote` | https://github.com/redcool/dsh-remote-ngrok.git | Remote mobile/Web hub (`/hub`, `/ag`), Inbox Bus UI & Bounded Auto-Driver | Optional clone (remote control gateway) |
+| `Forma` | https://github.com/wrong-nebula/forma.git | Pure-Rust headless hard-surface 3D modeling (`GPL-3.0`: **offline `.glb` production by `AssetDev` only — NEVER embed in runtime!**) | Optional shallow clone (`--depth 1`) |
 | `opengame` | https://github.com/nexu-io/opengame.git | OpenGame template & playtest platform (large repo) | **Skipped by default**; pass `--with-opengame` after confirmation or pull manually later |
+| `SimpleMCPServer` | https://github.com/redcool/SimpleMCPServer | Upstream reference for bundled `docsRules/` engineering & work discipline | Reference only |
 
 ---
 
@@ -57,7 +61,8 @@ ft-multi-agent-game-studio/
 │           └── Agent代码工程纪律.md        # Complete engineering discipline
 ├── scripts/
 │   ├── bootstrap-studio.mjs               # Zero-dependency Node 18+ studio bootstrap CLI
-│   └── spawn-studio-sessions.mjs          # One-command batch session launcher (AG ConversationService + fallback)
+│   ├── spawn-studio-sessions.mjs          # One-command batch session launcher (AG ConversationService + fallback)
+│   └── notify-agent.mjs                   # Wave-style cross-agent wake notifier (write .md -> wake target via agy)
 └── references/
     ├── architecture-and-roles.md          # L1/L2/L3/L4 layering, memory rules & anti-bloat gate
     ├── inbox-bus-protocol.md              # File-based ticket bus (PENDING/DISPATCHED/DONE/REJECTED)
