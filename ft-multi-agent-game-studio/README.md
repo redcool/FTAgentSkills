@@ -31,7 +31,8 @@ new_studio/
 │   ├── 常用资源.md                    # Shared repos & asset reference index
 │   ├── docsRules/                    # Bundled full rules (Agent工作纪律.md + Agent代码工程纪律.md)
 │   ├── Agent_Inbox/                  # README.md + board.md + inbox-<RoleId>.md
-│   ├── Human_AI_Sync_Info/           # Sync logs for every role
+│   ├── Human_AI_Sync_Info/           # Tier-1 short-term working memory (overwrite-refresh)
+│   ├── MemoryArchive/                # Tier-2 daily snapshots (daily/) + Tier-3 weekly digests (weekly/)
 │   ├── ProjectManager/               # PM schedules, plans & acceptance audits
 │   ├── EngineDev/                    # Engine roadmaps
 │   ├── AssetDev/                     # Asset pipeline specs
@@ -62,7 +63,8 @@ ft-multi-agent-game-studio/
 ├── scripts/
 │   ├── bootstrap-studio.mjs               # Zero-dependency Node 18+ studio bootstrap CLI
 │   ├── spawn-studio-sessions.mjs          # One-command batch session launcher (AG ConversationService + fallback)
-│   └── notify-agent.mjs                   # Wave-style cross-agent wake notifier (write .md -> wake target via agy)
+│   ├── notify-agent.mjs                   # Wave-style cross-agent wake notifier (write .md -> wake target via agy)
+│   └── archive-daily-memory.mjs           # Zero-token SHA-256 incremental daily memory archiver
 └── references/
     ├── architecture-and-roles.md          # L1/L2/L3/L4 layering, memory rules & anti-bloat gate
     ├── inbox-bus-protocol.md              # File-based ticket bus (PENDING/DISPATCHED/DONE/REJECTED)

@@ -42,7 +42,10 @@ new_studio/
 │   │   ├── Agent工作纪律.md
 │   │   └── Agent代码工程纪律.md
 │   ├── Agent_Inbox/                  # README.md + board.md + inbox-<RoleId>.md
-│   ├── Human_AI_Sync_Info/           # Sync logs for every studio role
+│   ├── Human_AI_Sync_Info/           # Tier-1 short-term working memory (overwrite-refresh <=150 lines)
+│   ├── MemoryArchive/                # Tier-2 daily snapshots & Tier-3 weekly summaries
+│   │   ├── daily/                    # human_ai_sync_info_YYYY-MM-DD/ (zero-token SHA-256 delta)
+│   │   └── weekly/                   # human_ai_sync_info_YYYY-MM_Wxx/ (PM weekly digest)
 │   ├── ProjectManager/               # PM schedules, plans & acceptance audits
 │   ├── EngineDev/                    # Engine roadmap & milestone specs
 │   ├── AssetDev/                     # Asset catalog conventions & pipeline specs
@@ -72,9 +75,12 @@ new_studio/
    - **Optional QA & Release Role (`QA`)**: Enable via `--with-qa` to keep `PM` lightweight while dedicating an independent adversarial playtester & release gatekeeper (read-only on game repos, pairs with `ToolsDev` on automated test harnesses).
    - **Full-Stack Game Agents**: One autonomous agent per game repository (end-to-end data tables, simulation, rendering, UI, unit tests).
 
-2. **Dual-Layer Shared Memory (`SimpleFileBrain/`)**
-   - **Human `*.txt`**: High-level direction anchors and coarse outlines (`Readme.txt`, `人机共享.txt`, `工作室工程目录架构.txt`). Agents read them and never overwrite them.
-   - **Agent `*.md`**: Detailed architecture manuals, living sync logs (`Human_AI_Sync_Info/`), acceptance records, and IP/design bibles.
+2. **Three-Tier Cognitive File Memory (`SimpleFileBrain/`)**
+   - **Invariant Canon Layer**: Human `*.txt` direction anchors (`Readme.txt`, `人机共享.txt`, `工作室工程目录架构.txt`), `docsRules/`, and `WorldLore/canon/` — never wiped.
+   - **Tier 1 — Short-Term Working Memory (`Human_AI_Sync_Info/`)**: Overwrite-refreshed on each iteration (keep concise <= 150 lines) before triggering the next wave — prevents unbounded context bloat.
+   - **Tier 2 — Long-Term Daily Snapshots (`MemoryArchive/daily/human_ai_sync_info_YYYY-MM-DD/`)**: Zero-token SHA-256 incremental daily snapshots via `scripts/archive-daily-memory.mjs` (skips unchanged days).
+   - **Tier 3 — Long-Term Weekly Digests (`MemoryArchive/weekly/human_ai_sync_info_YYYY-MM_Wxx/`)**: High-density semantic summary compiled weekly by `PM` (annual digest stays manual by design).
+   - **Engineering Thinking Discipline**: Apply **Toyota 5-Why** (3–5 deep whys) for root-cause debugging/postmortems and **SWOT** 4-quadrant matrices for major architecture/tooling trade-offs.
 
 3. **File-Based Work-Order Bus (`SimpleFileBrain/Agent_Inbox/`)**
    - Cross-agent requests flow strictly through structured Markdown tickets (`PENDING` -> `DISPATCHED` -> `DONE` / `REJECTED`) in `inbox-<RoleId>.md`, summarized in `board.md`.
@@ -144,6 +150,9 @@ Follow `SimpleFileBrain/Readme.txt`: agents always communicate via Markdown file
 ```bash
 # Wake an existing idle role session to read its latest inbox / target md
 node ./scripts/notify-agent.mjs --target <new_studio_dir> --to ToolsDev --ticket T-20261205-016 --async
+
+# Archive today's changed working-memory files into MemoryArchive/daily/ (zero LLM tokens)
+node ./scripts/archive-daily-memory.mjs --target <new_studio_dir>
 ```
 
 ---

@@ -33,7 +33,8 @@ new_studio/
 │   │   ├── Agent工作纪律.md          # 含 11 条工作纪律与跨 Agent 总线规则
 │   │   └── Agent代码工程纪律.md      # 架构/命名/测试/安全红线
 │   ├── Agent_Inbox/                  # README.md + board.md + 全角色 inbox-*.md
-│   ├── Human_AI_Sync_Info/           # 全角色同步状态档案
+│   ├── Human_AI_Sync_Info/           # 短期热记忆（每次迭代覆写刷新，精简防膨胀）
+│   ├── MemoryArchive/                # 长期记忆归档中心（daily/ 日精细快照 + weekly/ 周语义摘要）
 │   ├── ProjectManager/               # 项目经理目录（排期 / 方案 / 验收记录）
 │   ├── EngineDev/                    # 引擎开发规划目录
 │   ├── AssetDev/                     # 资产管家目录
@@ -64,7 +65,8 @@ ft-multi-agent-game-studio/
 ├── scripts/
 │   ├── bootstrap-studio.mjs               # 零依赖 Node 18+ 一键建站脚本
 │   ├── spawn-studio-sessions.mjs          # 零依赖一键批量建全员会话脚本（支持 AG 自动去重 + 外部平台降级）
-│   └── notify-agent.mjs                   # 波浪式跨 Agent 唤醒脚本（先写 .md 再唤醒目标 Agent 读取开工）
+│   ├── notify-agent.mjs                   # 波浪式跨 Agent 唤醒脚本（先写 .md 再唤醒目标 Agent 读取开工）
+│   └── archive-daily-memory.mjs           # 零 Token 消耗的日级精细长期记忆增量归档脚本（SHA-256 去重）
 └── references/
     ├── architecture-and-roles.md          # L1/L2/L3/L4 分层、人机记忆规则与扩编三条件铁律
     ├── inbox-bus-protocol.md              # 文件工单总线协议（PENDING/DISPATCHED/DONE/REJECTED）
@@ -112,13 +114,16 @@ node scripts/spawn-studio-sessions.mjs --target ./new_studio
 # 创建并立即唤醒指定角色直接上岗开工（也可传 --start-all）
 node scripts/spawn-studio-sessions.mjs --target ./new_studio --start FTEngineMaster,AssetDev,GameDesigner,QA --model pro
 ```
-### 5. 波浪式跨 Agent 协作唤醒（先写 `.md`，再调脚本唤醒）
+### 5. 波浪式跨 Agent 协作唤醒与三层记忆日归档
 ```bash
 # 唤醒已有空闲角色会话读取最新收件箱并开工（--async 后台异步触发，自动跳过忙碌中会话）
 node scripts/notify-agent.mjs --target ./new_studio --to ToolsDev --ticket T-20261205-016 --async
+
+# 每日收工执行零 Token 增量日归档（生成 MemoryArchive/daily/human_ai_sync_info_YYYY-MM-DD/）
+node scripts/archive-daily-memory.mjs --target ./new_studio
 ```
 
-> **绝对红线**：白班与夜班均**严禁物理删除任何文件**，所有删除一律移入对应仓库的 `.trash/` 目录。
+> **内置方法论与红线**：内置 **三层文件记忆体系（短期热记忆 + 日精细 + 周摘要）**、**丰田 5Why 纵向排障**、**SWOT 横向方案选型**；白班与夜班均**严禁物理删除任何文件**，所有删除一律移入对应仓库的 `.trash/` 目录。
 
 ## 开源协议
 

@@ -577,6 +577,26 @@ async function runBootstrap() {
     );
   }
 
+  // 2.5 MemoryArchive 长期记忆归档中心（daily 日精细 + weekly 周摘要）
+  await writeSafeFile(
+    path.join(root, 'SimpleFileBrain', 'MemoryArchive', 'Readme.md'),
+    `# 长期文件记忆归档中心（${config.studioName}）\n\n- \`daily/human_ai_sync_info_YYYY-MM-DD/\`：零 Token 增量日快照（仅归档当日变更文件，永久只读留档）。\n- \`weekly/human_ai_sync_info_YYYY-MM_Wxx/\`：每周由 PM 对本周日档案提炼的高密度周摘要。\n- 年度摘要：不自动生成，年底按需手动压缩全年周摘要。\n`,
+    config.dryRun,
+    summary
+  );
+  await writeSafeFile(
+    path.join(root, 'SimpleFileBrain', 'MemoryArchive', 'daily', 'Readme.md'),
+    '# 日级精细长期记忆目录（`human_ai_sync_info_YYYY-MM-DD/`，严禁物理删除）\n',
+    config.dryRun,
+    summary
+  );
+  await writeSafeFile(
+    path.join(root, 'SimpleFileBrain', 'MemoryArchive', 'weekly', 'Readme.md'),
+    '# 周级摘要长期记忆目录（`human_ai_sync_info_YYYY-MM_Wxx/`，每周由 PM 提炼）\n',
+    config.dryRun,
+    summary
+  );
+
   // 3. SharedAssets 本地公共资产池（严禁初始化为 Git 仓）
   await writeSafeFile(
     path.join(root, 'SharedAssets', 'catalog.json'),

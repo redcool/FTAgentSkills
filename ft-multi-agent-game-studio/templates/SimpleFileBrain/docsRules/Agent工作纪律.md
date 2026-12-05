@@ -27,3 +27,12 @@ w : 小版本, crud相关操作, agent可操作
    - 开工前先检查 `SimpleFileBrain/Agent_Inbox/inbox-<自己角色ID>.md` 中是否有 `[PENDING]` 或 `[DISPATCHED]` 工单。
    - 有跨项目交付、接口变更、依赖通知或阻塞求助时，按 `SimpleFileBrain/Agent_Inbox/README.md` 规定格式写入目标收件箱（或写给 `inbox-PM.md` 由项目经理统筹），不越权直接修改其他项目仓库代码。
    - 完成工单后，立即将工单状态改为 `[DONE]`、补写 `reply` 回执，并更新各自的 `Human_AI_Sync_Info/Agent同步状态-*.md`。
+
+12 三层文件记忆体系（SimpleFileBrain/MemoryArchive/）：
+   - 短期热记忆：`Human_AI_Sync_Info/` 每次迭代直接覆写刷新为精简当前态（建议 ≤150 行），不无限追加流水账，改完后发起波浪协作流程；常驻正典（`docsRules/`、`WorldLore/canon/`、人类 `*.txt`）永不擦除。
+   - 日级精细长期记忆：每日结束自动将当日有实际变更的同步记忆归档至 `SimpleFileBrain/MemoryArchive/daily/human_ai_sync_info_YYYY-MM-DD/` 永久留存（无变更不建空目录）。
+   - 周级摘要长期记忆：每周由 PM 对本周日级记忆提炼高密度摘要存入 `SimpleFileBrain/MemoryArchive/weekly/human_ai_sync_info_YYYY-MM_Wxx/`；年摘要不自动生成，年底按需手动整理。
+
+13 工程排障与决策方法论（5Why + SWOT）：
+   - 丰田 5Why 纵向追问：遇到复杂 Bug、事故复盘或反复返工时，连续追问 3~5 次 Why 直抵根因再根治（简单微操/CRUD 不搞形式主义）。
+   - SWOT 横向选优：涉及新工具引入、架构拆分、技术路线二选一或夜班重要决策时，必须附精简 SWOT（优势/劣势/机会/威胁）四象限表，重点显式排查协议合规与失控威胁。
