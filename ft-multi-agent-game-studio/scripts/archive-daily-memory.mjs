@@ -269,11 +269,6 @@ async function scanAgentContainer(containerPath, currentDateString, datedRecords
 
 async function loadLatestPreviousHashes(archiveRootDirectory, currentDateString) {
   const previousHashes = new Map();
-  let tempMaterializeRes = null;
-  if (config.materializeTempTickets) {
-    tempMaterializeRes = await materializeStandaloneTicketsToTemp(brainDirectory, config);
-  }
-
   let latestArchiveDate = null;
   if (!existsSync(archiveRootDirectory)) {
     return { latestArchiveDate, previousHashes };
