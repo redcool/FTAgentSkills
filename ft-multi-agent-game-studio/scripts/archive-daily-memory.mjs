@@ -50,6 +50,8 @@ const KNOWN_ROLE_MAP = [
   { match: '世界观主笔', folder: 'WorldWriter', isPrimary: true },
   { match: '游戏策划高手', folder: 'GameDesigner', isPrimary: true },
   { match: 'QA', folder: 'QA', isPrimary: true },
+  { match: '执行PM', folder: 'PM_Ops', isPrimary: true },
+  { match: 'PM_Ops', folder: 'PM_Ops', isPrimary: true },
   { match: '项目经理', folder: 'PM', isPrimary: true },
 ];
 
