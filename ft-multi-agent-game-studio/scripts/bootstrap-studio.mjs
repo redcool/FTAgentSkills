@@ -14,7 +14,7 @@
  * 用法：
  *   node bootstrap-studio.mjs --target <dir> [--studio FTStudio] [--games GameA,GameB]
  *                             [--with-opengame] [--with-world-writer] [--with-game-designer]
- *                             [--with-qa] [--skip-clone] [--init-git] [--dry-run]
+ *                             [--with-art-director] [--with-qa] [--skip-clone] [--init-git] [--dry-run]
  */
 
 import { execFileSync } from 'node:child_process';
@@ -81,6 +81,7 @@ function parseArguments(argv) {
     withOpengame: false,
     withWorldWriter: false,
     withGameDesigner: false,
+    withArtDirector: false,
     withQa: false,
     skipClone: false,
     initGit: false,
@@ -107,6 +108,8 @@ function parseArguments(argv) {
       parsed.withWorldWriter = true;
     } else if (token === '--with-game-designer') {
       parsed.withGameDesigner = true;
+    } else if (token === '--with-art-director') {
+      parsed.withArtDirector = true;
     } else if (token === '--with-qa') {
       parsed.withQa = true;
     } else if (token === '--skip-clone') {
@@ -144,7 +147,7 @@ async function copyTemplateFileSafe(relativeTemplatePath, destinationPath, dryRu
   await writeSafeFile(destinationPath, content, dryRun, summary);
 }
 
-function buildRoleList(games, withWorldWriter, withGameDesigner, withQa) {
+function buildRoleList(games, withWorldWriter, withGameDesigner, withQa, withArtDirector) {
   const coreRoles = [
     {
       id: 'PM',
@@ -193,6 +196,16 @@ function buildRoleList(games, withWorldWriter, withGameDesigner, withQa) {
       category: '玩法与视频切片策划部',
       repo: 'SimpleFileBrain/GameDesign',
       syncFile: 'Agent同步状态-游戏策划高手.md',
+    });
+  }
+
+  if (withArtDirector) {
+    coreRoles.push({
+      id: 'ArtDirector',
+      label: '美术与 TA 高手',
+      category: '美术与技术美术部',
+      repo: 'SimpleFileBrain/ArtDirection',
+      syncFile: 'Agent同步状态-美术与TA高手.md',
     });
   }
 
@@ -444,7 +457,8 @@ async function runBootstrap() {
     config.games,
     config.withWorldWriter,
     config.withGameDesigner,
-    config.withQa
+    config.withQa,
+    config.withArtDirector
   );
   const summary = {
     created: [],
@@ -530,6 +544,14 @@ async function runBootstrap() {
     await writeSafeFile(
       path.join(root, 'SimpleFileBrain', 'GameDesign', 'Readme.md'),
       `# 游戏策划设计中心（${config.studioName}）\n\n由 \`GameDesigner\` 独占维护：存放各游戏可执行切片设计包、数值草案与试玩切片视频提示词；高清关键帧与视频存 \`SharedAssets/design-slices/\`（不入 Git）。\n`,
+      config.dryRun,
+      summary
+    );
+  }
+  if (config.withArtDirector) {
+    await writeSafeFile(
+      path.join(root, 'SimpleFileBrain', 'ArtDirection', 'Readme.md'),
+      `# 美术与技术美术中心（${config.studioName}）\n\n由 \`ArtDirector\` 独占维护：存放视觉风格总规范、2D/UI 设计规范、VFX 粒子与轻量风格化 Shader/材质配方；概念图与高清 2D 媒体存 \`SharedAssets/art-concepts/\`（不入 Git）。\n`,
       config.dryRun,
       summary
     );
@@ -670,6 +692,7 @@ async function runBootstrap() {
         dryRun: config.dryRun,
         withWorldWriter: config.withWorldWriter,
         withGameDesigner: config.withGameDesigner,
+        withArtDirector: config.withArtDirector,
         withQa: config.withQa,
         roleCount: roles.length,
         createdCount: summary.created.length,

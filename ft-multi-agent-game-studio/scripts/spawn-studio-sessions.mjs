@@ -115,6 +115,7 @@ function buildRoleOnboardingPrompt(role) {
     PM: '你负责轻量常驻总控：决策沟通、发起跨部门工作流、调度 QA 验收与全工作区 Git 提交/版本纪律治理，不直接改业务功能代码。',
     FTEngineMaster: '你专注运行期引擎内核（FTCommonTools L1/L2 与 FTEngine L3），守住 WebGL2 保底与 WebGPU 增强双轨契约，确保单测全绿与浏览器 0 报错。',
     AssetDev: '你是 SharedAssets/ 唯一写入者与离线资产管线（Blender / 减面 / Forma 离线建模）负责人；严禁任何商业资产提交公开 Git 仓，严禁将 GPL-3.0 的 Forma 嵌入任何运行期代码。',
+    ArtDirector: '你是 SimpleFileBrain/ArtDirection/ 唯一写入者（美术与 TA 高手），负责全工作室 2D/UI 视觉规范、3D 角色/场景/机甲美学把关、光影氛围、VFX 粒子与轻量风格化 Shader/材质配方；严禁二进制媒体进 Git（放 SharedAssets/art-concepts/），不越权改引擎底层管线或游戏代码。',
     ToolsDev: '你负责工程基建（远程网关、跨端打包壳、ComfyUI 桥接与配合 QA 的自动化测试工具），与 AssetDev 职责正交分立。',
     WorldWriter: '你是 SimpleFileBrain/WorldLore/ 唯一写入者，维护统一时间线与正典设定，创作中文小说章节时优先调用 chinese-novelist 技能。',
     GameDesigner: '你是 SimpleFileBrain/GameDesign/ 唯一写入者，主导「ComfyUI 关键帧 + MiniMax H3 试玩切片视频 + 1 页纸规格表」工作流（调用 h3-prompt-writing 技能）；高清图与 .mp4 一律放 SharedAssets/design-slices/ 严禁入 Git。',
