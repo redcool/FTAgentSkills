@@ -26,7 +26,7 @@
  * 用法：
  *   node archive-daily-memory.mjs --target <studio-dir> [--date YYYY-MM-DD | --yesterday]
  *                                 [--source-dir <snapshot-dir>] [--full] [--overwrite]
- *                                 [--no-tickets | --tickets-only] [--dry-run]
+ *                                 [--materialize-temp-tickets] [--no-tickets | --tickets-only] [--dry-run]
  */
 
 import { createHash } from 'node:crypto';
@@ -91,6 +91,7 @@ function parseArguments(argv) {
     overwriteExisting: false,
     archiveTickets: true,
     ticketsOnly: false,
+    materializeTempTickets: false,
     dryRun: false,
   };
 
@@ -116,6 +117,8 @@ function parseArguments(argv) {
     } else if (token === '--tickets-only') {
       parsed.ticketsOnly = true;
       parsed.archiveTickets = true;
+    } else if (token === '--materialize-temp-tickets') {
+      parsed.materializeTempTickets = true;
     } else if (token === '--dry-run') {
       parsed.dryRun = true;
     }
@@ -266,6 +269,11 @@ async function scanAgentContainer(containerPath, currentDateString, datedRecords
 
 async function loadLatestPreviousHashes(archiveRootDirectory, currentDateString) {
   const previousHashes = new Map();
+  let tempMaterializeRes = null;
+  if (config.materializeTempTickets) {
+    tempMaterializeRes = await materializeStandaloneTicketsToTemp(brainDirectory, config);
+  }
+
   let latestArchiveDate = null;
   if (!existsSync(archiveRootDirectory)) {
     return { latestArchiveDate, previousHashes };
@@ -563,35 +571,183 @@ async function scanExistingTicketIdsInDir(agentDir) {
 }
 
 function renderArchivedTicketMarkdown(ticket, agentId, ticketDate, runId) {
-  const lines = [
-    `<!-- ft-ticket-id: ${ticket.ticketId} -->`,
-    `# 工单归档 — ${ticket.title}`,
-    '',
-    `- **归属 Agent**：\`${agentId}\``,
-    `- **工单号**：\`${ticket.ticketId}\``,
-    `- **状态**：\`[${ticket.status}]\``,
-    `- **归档日期**：\`${ticketDate}\``,
-    runId ? `- **关联驱动 ID**：\`${runId}\`` : '',
-    `- **来源收件箱**：\`SimpleFileBrain/Agent_Inbox/inbox-${ticket.inboxRoleId}.md\``,
-    '',
-    '---',
-    '',
-    ticket.rawBlock,
-    '',
-  ].filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''));
-  return `${lines.join('\n').trimEnd()}\n`;
+  const fromRole = ticket.fields.from || 'PM';
+  const priority = ticket.fields.priority || 'P1';
+  const created = ticket.fields.created || ticketDate;
+  const completedAt = ticket.fields.completed_at || (ticket.status === 'DONE' ? ticketDate : '（待完成）');
+  const score = ticket.fields.score || '（待验收打分 0-100）';
+  const ref = ticket.fields.ref || '（无）';
+  const detail = ticket.fields.detail || '（见原收件箱记录）';
+  const acceptance = ticket.fields.acceptance || '（按通用工程与合规标准验收）';
+  const reply = ticket.fields.reply || '（待接收方填写交付回执）';
+  const reviewSwot = ticket.fields.review_swot || '（待发起人验收后按 SWOT 填写评价与建议）';
+
+  return `<!-- ft-ticket-id: ${ticket.ticketId} -->
+# 工单：${ticket.title}
+
+## agent
+\`${agentId}\`（发起人：\`${fromRole}\` · 工单号：\`${ticket.ticketId}\` · 优先级：\`${priority}\`${runId ? ` · 驱动 ID：\`${runId}\`` : ''}）
+
+## 标题
+${ticket.title}
+
+## 内容
+${detail}
+
+- **关联参考**：${ref}
+- **验收标准**：${acceptance}
+- **来源通知**：\`SimpleFileBrain/Agent_Inbox/inbox-${ticket.inboxRoleId}.md\`
+
+## 状态
+- **当前状态**：\`[${ticket.status}]\`
+- **创建时间**：\`${created}\`
+- **完成时间**：\`${completedAt}\`
+- **完成度 [0-100]**：${score}
+- **交付回执**：${reply}
+
+## 评价（SWOT）
+${reviewSwot}
+`;
 }
 
-async function archiveCompletedTickets(brainDirectory, archiveRootDirectory, config) {
+async function materializeStandaloneTicketsToTemp(brainDirectory, config) {
   const inboxDir = path.join(brainDirectory, 'Agent_Inbox');
+  const tempAgentsRoot = path.join(brainDirectory, 'Human_AI_Sync_Info', 'agents');
   if (!existsSync(inboxDir)) {
-    return { writtenTickets: [], skippedExistingTickets: 0, touchedWeeks: new Set() };
+    return { materializedCount: 0, skippedExistingCount: 0, materializedSample: [] };
   }
 
   const inboxEntries = await readdir(inboxDir, { withFileTypes: true });
+  const materialized = [];
+  let skippedExistingCount = 0;
+  const dirTicketCache = new Map();
+
+  for (const entry of inboxEntries) {
+    if (!entry.isFile()) continue;
+    const inboxMatch = /^inbox-(.+)\.md$/.exec(entry.name);
+    if (!inboxMatch) continue;
+    const inboxRoleId = inboxMatch[1];
+    const markdown = await readFile(path.join(inboxDir, entry.name), 'utf8');
+    const tickets = parseInboxTickets(markdown, inboxRoleId);
+
+    for (const ticket of tickets) {
+      const agentId = sanitizeSegment(inboxRoleId);
+      const ticketDate = extractDateFromTicket(ticket);
+      const agentDir = path.join(tempAgentsRoot, agentId);
+
+      if (!dirTicketCache.has(agentDir)) {
+        dirTicketCache.set(agentDir, await scanExistingTicketIdsInDir(agentDir));
+      }
+      const idToFile = dirTicketCache.get(agentDir);
+      const existingFileName = idToFile.get(ticket.ticketId);
+      if (existingFileName && !config.overwriteExisting) {
+        skippedExistingCount += 1;
+        continue;
+      }
+
+      const cleanTitle = sanitizeTicketTitle(ticket.title);
+      const runId = extractRunIdFromTicket(ticket);
+      const baseName = `${agentId}_${ticketDate}_${cleanTitle}`;
+      let targetFileName = existingFileName || `${baseName}.md`;
+
+      if (!existingFileName) {
+        const defaultPath = path.join(agentDir, targetFileName);
+        const claimed = Array.from(idToFile.values()).includes(targetFileName);
+        if (existsSync(defaultPath) || claimed) {
+          const suffix = runId || ticket.ticketId;
+          targetFileName = `${baseName}_${suffix}.md`;
+          const secondaryPath = path.join(agentDir, targetFileName);
+          if (existsSync(secondaryPath) || Array.from(idToFile.values()).includes(targetFileName)) {
+            targetFileName = `${baseName}_${ticket.ticketId}.md`;
+          }
+        }
+      }
+
+      const destPath = path.join(agentDir, targetFileName);
+      const content = renderArchivedTicketMarkdown(ticket, agentId, ticketDate, runId);
+      if (!config.dryRun) {
+        await mkdir(agentDir, { recursive: true });
+        await writeFile(destPath, content, 'utf8');
+      }
+      idToFile.set(ticket.ticketId, targetFileName);
+      materialized.push(`Human_AI_Sync_Info/agents/${agentId}/${targetFileName}`);
+    }
+  }
+
+  return {
+    materializedCount: materialized.length,
+    skippedExistingCount,
+    materializedSample: materialized.slice(0, 12),
+  };
+}
+
+async function archiveStandaloneTempTickets(brainDirectory, archiveRootDirectory, config) {
+  const tempAgentsRoot = path.join(brainDirectory, 'Human_AI_Sync_Info', 'agents');
+  if (!existsSync(tempAgentsRoot)) {
+    return { writtenTickets: [], skippedExistingTickets: 0, touchedWeeks: new Set(), seenIds: new Set() };
+  }
+
   const writtenTickets = [];
   let skippedExistingTickets = 0;
   const touchedWeeks = new Set();
+  const seenIds = new Set();
+
+  const agentDirs = await readdir(tempAgentsRoot, { withFileTypes: true });
+  for (const agentEntry of agentDirs) {
+    if (!agentEntry.isDirectory()) continue;
+    const agentId = agentEntry.name;
+    const srcAgentDir = path.join(tempAgentsRoot, agentId);
+    const files = await readdir(srcAgentDir, { withFileTypes: true });
+
+    for (const file of files) {
+      if (!file.isFile() || !file.name.endsWith('.md')) continue;
+      const absSrc = path.join(srcAgentDir, file.name);
+      const rawBuf = await readFile(absSrc);
+      const text = rawBuf.toString('utf8');
+      const idMatch = /<!--\s*ft-ticket-id:\s*(T-\d{8}-\d{3,})\s*-->/.exec(text);
+      if (idMatch) seenIds.add(`${agentId}:${idMatch[1]}`);
+
+      const info = extractArchiveFileInfo(agentId, file.name);
+      const ticketDate = (info && info.fileDate) || config.dateString;
+      const { year, month, weekFolder } = parseDateParts(ticketDate);
+      const weekDirectory = path.join(archiveRootDirectory, year, month, weekFolder);
+      const destAgentDir = path.join(weekDirectory, 'agents', agentId);
+      const destPath = path.join(destAgentDir, file.name);
+
+      if (existsSync(destPath) && !config.overwriteExisting) {
+        skippedExistingTickets += 1;
+        continue;
+      }
+
+      if (!config.dryRun) {
+        await mkdir(destAgentDir, { recursive: true });
+        await ensureWeeklySummaryDirectory(weekDirectory, year, month, weekFolder);
+        await writeFile(destPath, rawBuf);
+      }
+      writtenTickets.push(`${year}/${month}/${weekFolder}/agents/${agentId}/${file.name}`);
+      touchedWeeks.add(`${year}|${month}|${weekFolder}|${ticketDate}`);
+    }
+  }
+
+  return { writtenTickets, skippedExistingTickets, touchedWeeks, seenIds };
+}
+
+async function archiveCompletedTickets(brainDirectory, archiveRootDirectory, config) {
+  // 优先直接从临时记忆 Human_AI_Sync_Info/agents/<AgentId>/*.md 1:1 归档独立工单文件
+  const tempRes = await archiveStandaloneTempTickets(brainDirectory, archiveRootDirectory, config);
+  const inboxDir = path.join(brainDirectory, 'Agent_Inbox');
+  if (!existsSync(inboxDir)) {
+    return {
+      writtenTickets: tempRes.writtenTickets,
+      skippedExistingTickets: tempRes.skippedExistingTickets,
+      touchedWeeks: tempRes.touchedWeeks,
+    };
+  }
+
+  const inboxEntries = await readdir(inboxDir, { withFileTypes: true });
+  const writtenTickets = [...tempRes.writtenTickets];
+  let skippedExistingTickets = tempRes.skippedExistingTickets;
+  const touchedWeeks = new Set(tempRes.touchedWeeks);
   const dirTicketCache = new Map();
 
   for (const entry of inboxEntries) {
@@ -605,6 +761,7 @@ async function archiveCompletedTickets(brainDirectory, archiveRootDirectory, con
     for (const ticket of tickets) {
       if (ticket.status !== 'DONE' && ticket.status !== 'REJECTED') continue;
       const agentId = sanitizeSegment(inboxRoleId);
+      if (tempRes.seenIds.has(`${agentId}:${ticket.ticketId}`)) continue;
       const ticketDate = extractDateFromTicket(ticket);
       const { year, month, weekFolder } = parseDateParts(ticketDate);
       const weekDirectory = path.join(archiveRootDirectory, year, month, weekFolder);
@@ -672,6 +829,11 @@ async function runDailyArchive() {
   const archiveRootDirectory = path.join(brainDirectory, 'MemoryArchive');
   const weekDirectory = path.join(archiveRootDirectory, year, month, weekFolder);
   const agentsRootDirectory = path.join(weekDirectory, 'agents');
+
+  let tempMaterializeRes = null;
+  if (config.materializeTempTickets) {
+    tempMaterializeRes = await materializeStandaloneTicketsToTemp(brainDirectory, config);
+  }
 
   let latestArchiveDate = null;
   const filesToWrite = [];
@@ -758,13 +920,19 @@ async function runDailyArchive() {
     }
   }
 
-  const totalWritten = filesToWrite.length + ticketResult.writtenTickets.length;
+  const totalWritten =
+    filesToWrite.length +
+    ticketResult.writtenTickets.length +
+    (tempMaterializeRes ? tempMaterializeRes.materializedCount : 0);
   process.stdout.write(
     `${JSON.stringify(
       {
         status:
           totalWritten === 0
-            ? skippedExisting.length + ticketResult.skippedExistingTickets > 0
+            ? skippedExisting.length +
+              ticketResult.skippedExistingTickets +
+              (tempMaterializeRes ? tempMaterializeRes.skippedExistingCount : 0) >
+              0
               ? 'skipped-already-archived'
               : 'skipped-no-changes'
             : config.dryRun
@@ -776,9 +944,12 @@ async function runDailyArchive() {
         writtenCount: filesToWrite.length,
         skippedExistingCount: skippedExisting.length,
         skippedUnchangedCount: skippedUnchanged.length,
+        tempMaterializedTicketsCount: tempMaterializeRes ? tempMaterializeRes.materializedCount : 0,
+        tempSkippedTicketsCount: tempMaterializeRes ? tempMaterializeRes.skippedExistingCount : 0,
         writtenTicketsCount: ticketResult.writtenTickets.length,
         skippedExistingTicketsCount: ticketResult.skippedExistingTickets,
         writtenFiles: filesToWrite.map((file) => file.relPath),
+        tempMaterializedSample: tempMaterializeRes ? tempMaterializeRes.materializedSample : [],
         writtenTicketsSample: ticketResult.writtenTickets.slice(0, 12),
       },
       null,
