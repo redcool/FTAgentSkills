@@ -25,7 +25,8 @@
  *
  * 用法：
  *   node archive-daily-memory.mjs --target <studio-dir> [--date YYYY-MM-DD | --yesterday]
- *                                 [--source-dir <snapshot-dir>] [--full] [--overwrite] [--dry-run]
+ *                                 [--source-dir <snapshot-dir>] [--full] [--overwrite]
+ *                                 [--no-tickets | --tickets-only] [--dry-run]
  */
 
 import { createHash } from 'node:crypto';
@@ -88,6 +89,8 @@ function parseArguments(argv) {
     useYesterday: false,
     fullSnapshot: false,
     overwriteExisting: false,
+    archiveTickets: true,
+    ticketsOnly: false,
     dryRun: false,
   };
 
@@ -108,6 +111,11 @@ function parseArguments(argv) {
       parsed.fullSnapshot = true;
     } else if (token === '--overwrite') {
       parsed.overwriteExisting = true;
+    } else if (token === '--no-tickets') {
+      parsed.archiveTickets = false;
+    } else if (token === '--tickets-only') {
+      parsed.ticketsOnly = true;
+      parsed.archiveTickets = true;
     } else if (token === '--dry-run') {
       parsed.dryRun = true;
     }
@@ -192,10 +200,17 @@ function classifySourceFile(fileName, dateString) {
 }
 
 function extractArchiveFileInfo(agentFolder, fileName) {
-  // 新标准格式：<AgentId>_YYYY-MM-DD.md 或 <AgentId>_<slug>_YYYY-MM-DD.md
+  // 新标准格式：<AgentId>_YYYY-MM-DD.md、<AgentId>_<slug>_YYYY-MM-DD.md 或工单 <AgentId>_YYYY-MM-DD_<title>.md
   const prefixedPrefix = `${agentFolder}_`;
   if (fileName.startsWith(prefixedPrefix) && fileName.endsWith('.md')) {
     const rest = fileName.slice(prefixedPrefix.length, -3);
+    const ticketStyle = /^(\d{4}-\d{2}-\d{2})_(.+)$/.exec(rest);
+    if (ticketStyle) {
+      return {
+        fileDate: ticketStyle[1],
+        logicalKey: `ticket-${ticketStyle[2]}`,
+      };
+    }
     const tailDate = /^(?:(.+)_)?(\d{4}-\d{2}-\d{2})$/.exec(rest);
     if (tailDate) {
       const slug = tailDate[1] || '';
@@ -448,6 +463,204 @@ ${dayBlock}
   await writeFile(manifestPath, content, 'utf8');
 }
 
+function sanitizeTicketTitle(rawTitle, maxLength = 42) {
+  let cleaned = String(rawTitle || '未命名工单')
+    // 去除表情与装饰符号
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '')
+    // 去除开头重复优先级标签括号（保留正文关键词）
+    .replace(/^[\[\]【】\s]+/, '')
+    .replace(/[\\/:*?"<>|\r\n\t]+/g, '_')
+    .replace(/[\[\]【】()（）,，、;；·\s]+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  if (!cleaned) cleaned = '未命名工单';
+  if (cleaned.length > maxLength) {
+    cleaned = cleaned.slice(0, maxLength).replace(/_+$/g, '');
+  }
+  return cleaned || '未命名工单';
+}
+
+function extractDateFromTicket(ticket) {
+  const tryMatch = (text) => {
+    const m = /\b(20\d{2}-\d{2}-\d{2})\b/.exec(String(text || ''));
+    return m ? m[1] : '';
+  };
+  const fromCompleted = tryMatch(ticket.fields.completed_at);
+  if (fromCompleted) return fromCompleted;
+  const fromReply = tryMatch(ticket.fields.reply);
+  if (fromReply) return fromReply;
+  const fromCreated = tryMatch(ticket.fields.created);
+  if (fromCreated) return fromCreated;
+  const idMatch = /^T-(\d{4})(\d{2})(\d{2})-/.exec(ticket.ticketId);
+  if (idMatch) return `${idMatch[1]}-${idMatch[2]}-${idMatch[3]}`;
+  return formatLocalDate(new Date());
+}
+
+function extractRunIdFromTicket(ticket) {
+  const combined = `${ticket.fields.reply || ''}\n${ticket.fields.detail || ''}\n${ticket.rawBlock || ''}`;
+  const m = /\b(ad_[a-f0-9]{6,16})\b/i.exec(combined);
+  return m ? m[1] : '';
+}
+
+function parseInboxTickets(markdown, inboxRoleId) {
+  const lines = String(markdown || '').split(/\r?\n/);
+  const tickets = [];
+  let current = null;
+  let currentField = '';
+
+  const flush = () => {
+    if (!current) return;
+    current.rawBlock = current.rawLines.join('\n').trim();
+    tickets.push(current);
+    current = null;
+    currentField = '';
+  };
+
+  for (const line of lines) {
+    const headerMatch = /^###\s+\[(PENDING|DISPATCHED|DONE|REJECTED)\]\s+(T-\d{8}-\d{3,})\s*\|\s*(.+)$/.exec(
+      line.trim()
+    );
+    if (headerMatch) {
+      flush();
+      current = {
+        status: headerMatch[1],
+        ticketId: headerMatch[2],
+        title: headerMatch[3].trim(),
+        inboxRoleId,
+        fields: {},
+        rawLines: [line],
+      };
+      continue;
+    }
+    if (!current) continue;
+    current.rawLines.push(line);
+    const fieldMatch = /^-\s+\*\*([a-zA-Z0-9_]+)\*\*:\s*(.*)$/.exec(line);
+    if (fieldMatch) {
+      currentField = fieldMatch[1].trim();
+      current.fields[currentField] = fieldMatch[2].trim();
+    } else if (currentField && line.trim()) {
+      current.fields[currentField] = `${current.fields[currentField]}\n${line}`;
+    }
+  }
+  flush();
+  return tickets;
+}
+
+async function scanExistingTicketIdsInDir(agentDir) {
+  const idToFile = new Map();
+  if (!existsSync(agentDir)) return idToFile;
+  const entries = await readdir(agentDir, { withFileTypes: true });
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
+    const abs = path.join(agentDir, entry.name);
+    const content = await readFile(abs, 'utf8');
+    const marker = /<!--\s*ft-ticket-id:\s*(T-\d{8}-\d{3,})\s*-->/.exec(content);
+    if (marker) {
+      idToFile.set(marker[1], entry.name);
+    }
+  }
+  return idToFile;
+}
+
+function renderArchivedTicketMarkdown(ticket, agentId, ticketDate, runId) {
+  const lines = [
+    `<!-- ft-ticket-id: ${ticket.ticketId} -->`,
+    `# 工单归档 — ${ticket.title}`,
+    '',
+    `- **归属 Agent**：\`${agentId}\``,
+    `- **工单号**：\`${ticket.ticketId}\``,
+    `- **状态**：\`[${ticket.status}]\``,
+    `- **归档日期**：\`${ticketDate}\``,
+    runId ? `- **关联驱动 ID**：\`${runId}\`` : '',
+    `- **来源收件箱**：\`SimpleFileBrain/Agent_Inbox/inbox-${ticket.inboxRoleId}.md\``,
+    '',
+    '---',
+    '',
+    ticket.rawBlock,
+    '',
+  ].filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''));
+  return `${lines.join('\n').trimEnd()}\n`;
+}
+
+async function archiveCompletedTickets(brainDirectory, archiveRootDirectory, config) {
+  const inboxDir = path.join(brainDirectory, 'Agent_Inbox');
+  if (!existsSync(inboxDir)) {
+    return { writtenTickets: [], skippedExistingTickets: 0, touchedWeeks: new Set() };
+  }
+
+  const inboxEntries = await readdir(inboxDir, { withFileTypes: true });
+  const writtenTickets = [];
+  let skippedExistingTickets = 0;
+  const touchedWeeks = new Set();
+  const dirTicketCache = new Map();
+
+  for (const entry of inboxEntries) {
+    if (!entry.isFile()) continue;
+    const inboxMatch = /^inbox-(.+)\.md$/.exec(entry.name);
+    if (!inboxMatch) continue;
+    const inboxRoleId = inboxMatch[1];
+    const markdown = await readFile(path.join(inboxDir, entry.name), 'utf8');
+    const tickets = parseInboxTickets(markdown, inboxRoleId);
+
+    for (const ticket of tickets) {
+      if (ticket.status !== 'DONE' && ticket.status !== 'REJECTED') continue;
+      const agentId = sanitizeSegment(inboxRoleId);
+      const ticketDate = extractDateFromTicket(ticket);
+      const { year, month, weekFolder } = parseDateParts(ticketDate);
+      const weekDirectory = path.join(archiveRootDirectory, year, month, weekFolder);
+      const agentDir = path.join(weekDirectory, 'agents', agentId);
+
+      if (!dirTicketCache.has(agentDir)) {
+        dirTicketCache.set(agentDir, await scanExistingTicketIdsInDir(agentDir));
+      }
+      const idToFile = dirTicketCache.get(agentDir);
+      const existingFileName = idToFile.get(ticket.ticketId);
+
+      if (existingFileName && !config.overwriteExisting) {
+        skippedExistingTickets += 1;
+        continue;
+      }
+
+      const cleanTitle = sanitizeTicketTitle(ticket.title);
+      const runId = extractRunIdFromTicket(ticket);
+      const baseName = `${agentId}_${ticketDate}_${cleanTitle}`;
+      let targetFileName = existingFileName || `${baseName}.md`;
+
+      // 重名判定：仅当同名文件已存在且属于「不同工单」时，在标题后追加驱动 ID（或工单号）防撞名
+      if (!existingFileName) {
+        const defaultPath = path.join(agentDir, targetFileName);
+        const claimedByOtherInRun = Array.from(idToFile.values()).includes(targetFileName);
+        if (existsSync(defaultPath) || claimedByOtherInRun) {
+          const suffix = runId || ticket.ticketId;
+          targetFileName = `${baseName}_${suffix}.md`;
+          const secondaryPath = path.join(agentDir, targetFileName);
+          if (
+            existsSync(secondaryPath) ||
+            Array.from(idToFile.values()).includes(targetFileName)
+          ) {
+            targetFileName = `${baseName}_${ticket.ticketId}.md`;
+          }
+        }
+      }
+
+      const destPath = path.join(agentDir, targetFileName);
+      const content = renderArchivedTicketMarkdown(ticket, agentId, ticketDate, runId);
+      const relDisplay = `${year}/${month}/${weekFolder}/agents/${agentId}/${targetFileName}`;
+
+      if (!config.dryRun) {
+        await mkdir(agentDir, { recursive: true });
+        await ensureWeeklySummaryDirectory(weekDirectory, year, month, weekFolder);
+        await writeFile(destPath, content, 'utf8');
+      }
+      idToFile.set(ticket.ticketId, targetFileName);
+      writtenTickets.push(relDisplay);
+      touchedWeeks.add(`${year}|${month}|${weekFolder}|${ticketDate}`);
+    }
+  }
+
+  return { writtenTickets, skippedExistingTickets, touchedWeeks };
+}
+
 async function runDailyArchive() {
   const config = parseArguments(process.argv.slice(2));
   const brainDirectory = path.join(config.targetDirectory, 'SimpleFileBrain');
@@ -460,94 +673,113 @@ async function runDailyArchive() {
   const weekDirectory = path.join(archiveRootDirectory, year, month, weekFolder);
   const agentsRootDirectory = path.join(weekDirectory, 'agents');
 
-  const { latestArchiveDate, previousHashes } = await loadLatestPreviousHashes(
-    archiveRootDirectory,
-    config.dateString
-  );
-  const candidates = await collectCandidateFiles(
-    brainDirectory,
-    config.dateString,
-    config.sourceDirectory
-  );
-
+  let latestArchiveDate = null;
   const filesToWrite = [];
   const skippedExisting = [];
   const skippedUnchanged = [];
 
-  for (const candidate of candidates) {
-    const destPath = path.join(agentsRootDirectory, candidate.agentFolder, candidate.archiveFileName);
-    const relPath = `agents/${candidate.agentFolder}/${candidate.archiveFileName}`;
+  if (!config.ticketsOnly) {
+    const prev = await loadLatestPreviousHashes(archiveRootDirectory, config.dateString);
+    latestArchiveDate = prev.latestArchiveDate;
+    const candidates = await collectCandidateFiles(
+      brainDirectory,
+      config.dateString,
+      config.sourceDirectory
+    );
 
-    // 去重 1：目标日记忆文件已存在则直接跳过（严格幂等，可任意重复运行）
-    if (existsSync(destPath) && !config.overwriteExisting) {
-      skippedExisting.push(relPath);
-      continue;
+    for (const candidate of candidates) {
+      const destPath = path.join(agentsRootDirectory, candidate.agentFolder, candidate.archiveFileName);
+      const relPath = `agents/${candidate.agentFolder}/${candidate.archiveFileName}`;
+
+      // 去重 1：目标日记忆文件已存在则直接跳过（严格幂等，可任意重复运行）
+      if (existsSync(destPath) && !config.overwriteExisting) {
+        skippedExisting.push(relPath);
+        continue;
+      }
+
+      const contentBuffer = await readFile(candidate.sourceAbsolutePath);
+      const sha256 = computeSha256(contentBuffer);
+      const previousHash = prev.previousHashes.get(candidate.fingerprintKey);
+      const isChanged = config.fullSnapshot || !previousHash || previousHash !== sha256;
+
+      // 去重 2：相对该 Agent 最近一次历史归档无实质内容变动则跳过
+      if (isChanged) {
+        filesToWrite.push({ ...candidate, destPath, relPath, contentBuffer, sha256, bytes: contentBuffer.length });
+      } else {
+        skippedUnchanged.push(relPath);
+      }
     }
 
-    const contentBuffer = await readFile(candidate.sourceAbsolutePath);
-    const sha256 = computeSha256(contentBuffer);
-    const previousHash = previousHashes.get(candidate.fingerprintKey);
-    const isChanged = config.fullSnapshot || !previousHash || previousHash !== sha256;
-
-    // 去重 2：相对该 Agent 最近一次历史归档无实质内容变动则跳过
-    if (isChanged) {
-      filesToWrite.push({ ...candidate, destPath, relPath, contentBuffer, sha256, bytes: contentBuffer.length });
-    } else {
-      skippedUnchanged.push(relPath);
+    if (filesToWrite.length > 0 && !config.dryRun) {
+      await mkdir(agentsRootDirectory, { recursive: true });
+      await ensureWeeklySummaryDirectory(weekDirectory, year, month, weekFolder);
+      for (const file of filesToWrite) {
+        await mkdir(path.dirname(file.destPath), { recursive: true });
+        await writeFile(file.destPath, file.contentBuffer);
+      }
     }
   }
 
-  if (filesToWrite.length === 0) {
-    process.stdout.write(
-      `${JSON.stringify(
-        {
-          status: skippedExisting.length > 0 ? 'skipped-already-archived' : 'skipped-no-changes',
-          date: config.dateString,
-          weekDirectory,
-          comparedAgainst: latestArchiveDate,
-          writtenCount: 0,
-          skippedExistingCount: skippedExisting.length,
-          skippedUnchangedCount: skippedUnchanged.length,
-        },
-        null,
-        2
-      )}\n`
-    );
-    return;
+  let ticketResult = { writtenTickets: [], skippedExistingTickets: 0, touchedWeeks: new Set() };
+  if (config.archiveTickets) {
+    ticketResult = await archiveCompletedTickets(brainDirectory, archiveRootDirectory, config);
   }
 
   if (!config.dryRun) {
-    await mkdir(agentsRootDirectory, { recursive: true });
-    await ensureWeeklySummaryDirectory(weekDirectory, year, month, weekFolder);
-    for (const file of filesToWrite) {
-      await mkdir(path.dirname(file.destPath), { recursive: true });
-      await writeFile(file.destPath, file.contentBuffer);
+    if (filesToWrite.length > 0) {
+      await updateWeekManifest(
+        weekDirectory,
+        year,
+        month,
+        weekFolder,
+        config.dateString,
+        filesToWrite,
+        skippedExisting.length,
+        skippedUnchanged.length,
+        latestArchiveDate,
+        config.fullSnapshot
+      );
     }
-    await updateWeekManifest(
-      weekDirectory,
-      year,
-      month,
-      weekFolder,
-      config.dateString,
-      filesToWrite,
-      skippedExisting.length,
-      skippedUnchanged.length,
-      latestArchiveDate,
-      config.fullSnapshot
-    );
+    for (const token of ticketResult.touchedWeeks) {
+      const [ty, tm, tw, td] = token.split('|');
+      const twDir = path.join(archiveRootDirectory, ty, tm, tw);
+      await updateWeekManifest(
+        twDir,
+        ty,
+        tm,
+        tw,
+        td,
+        ticketResult.writtenTickets,
+        ticketResult.skippedExistingTickets,
+        0,
+        latestArchiveDate,
+        config.fullSnapshot
+      );
+    }
   }
 
+  const totalWritten = filesToWrite.length + ticketResult.writtenTickets.length;
   process.stdout.write(
     `${JSON.stringify(
       {
-        status: config.dryRun ? 'planned-archive' : 'archived',
+        status:
+          totalWritten === 0
+            ? skippedExisting.length + ticketResult.skippedExistingTickets > 0
+              ? 'skipped-already-archived'
+              : 'skipped-no-changes'
+            : config.dryRun
+              ? 'planned-archive'
+              : 'archived',
         date: config.dateString,
         weekDirectory,
         comparedAgainst: latestArchiveDate,
         writtenCount: filesToWrite.length,
         skippedExistingCount: skippedExisting.length,
         skippedUnchangedCount: skippedUnchanged.length,
+        writtenTicketsCount: ticketResult.writtenTickets.length,
+        skippedExistingTicketsCount: ticketResult.skippedExistingTickets,
         writtenFiles: filesToWrite.map((file) => file.relPath),
+        writtenTicketsSample: ticketResult.writtenTickets.slice(0, 12),
       },
       null,
       2
