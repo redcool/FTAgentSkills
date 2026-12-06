@@ -10,12 +10,13 @@
  *               ├── MANIFEST.md        # 本周归档索引（脚本自动维护）
  *               ├── agents/            # 精细记忆：逐个 Agent 目录（每人每周最多 7 个日 md）
  *               │   ├── PM/
- *               │   │   ├── YYYY-MM-DD.md
- *               │   │   └── YYYY-MM-DD-夜班决策.md
+ *               │   │   ├── PM_YYYY-MM-DD.md
+ *               │   │   └── PM_夜班决策_YYYY-MM-DD.md
  *               │   ├── ArtDirector/
+ *               │   │   └── ArtDirector_YYYY-MM-DD.md
  *               │   ├── AssetDev/
- *               │   └── _Shared/       # 全局共享文档（board.md、工具手册等）
- *               └── weekly_summary/    # 周记忆摘要目录（文件数 >= Agent 数：每人 1 份 + _StudioSummary.md）
+ *               │   └── _Shared/       # 全局共享文档（_Shared_board_YYYY-MM-DD.md 等）
+ *               └── weekly_summary/    # 周记忆摘要目录（如 <AgentId>_YYYY-MM_W1.md + _StudioSummary_YYYY-MM_W1.md）
  *
  * 两大核心去重保障（支持任意重复执行，0 副作用）：
  * 1. 目标路径已存在即跳过（默认绝不覆写已归档文件，确保历史只增不改；仅 --overwrite 显式放行）。
@@ -141,14 +142,14 @@ function classifySourceFile(fileName, dateString) {
     return {
       agentFolder: '_Shared',
       logicalKey: 'board',
-      archiveFileName: `${dateString}-board.md`,
+      archiveFileName: `_Shared_board_${dateString}.md`,
     };
   }
   if (/^夜班-\d{4}-\d{2}-\d{2}\.md$/.test(fileName)) {
     return {
       agentFolder: 'PM',
       logicalKey: 'night-log',
-      archiveFileName: `${dateString}-夜班决策.md`,
+      archiveFileName: `PM_夜班决策_${dateString}.md`,
     };
   }
 
@@ -161,14 +162,14 @@ function classifySourceFile(fileName, dateString) {
           return {
             agentFolder: entry.folder,
             logicalKey: 'sync',
-            archiveFileName: `${dateString}.md`,
+            archiveFileName: `${entry.folder}_${dateString}.md`,
           };
         }
         const slug = sanitizeSegment(entry.slug || rawRole);
         return {
           agentFolder: entry.folder,
           logicalKey: `sync-${slug}`,
-          archiveFileName: `${dateString}-${slug}.md`,
+          archiveFileName: `${entry.folder}_${slug}_${dateString}.md`,
         };
       }
     }
@@ -176,7 +177,7 @@ function classifySourceFile(fileName, dateString) {
     return {
       agentFolder: customFolder,
       logicalKey: 'sync',
-      archiveFileName: `${dateString}.md`,
+      archiveFileName: `${customFolder}_${dateString}.md`,
     };
   }
 
@@ -184,15 +185,36 @@ function classifySourceFile(fileName, dateString) {
   return {
     agentFolder: '_Shared',
     logicalKey: `doc-${baseName}`,
-    archiveFileName: `${dateString}-${baseName}.md`,
+    archiveFileName: `_Shared_${baseName}_${dateString}.md`,
   };
 }
 
 function extractArchiveFileInfo(agentFolder, fileName) {
-  const match = /^(\d{4}-\d{2}-\d{2})(?:-(.+))?\.md$/.exec(fileName);
-  if (!match) return null;
-  const fileDate = match[1];
-  const suffix = match[2] || '';
+  // 新标准格式：<AgentId>_YYYY-MM-DD.md 或 <AgentId>_<slug>_YYYY-MM-DD.md
+  const prefixedPrefix = `${agentFolder}_`;
+  if (fileName.startsWith(prefixedPrefix) && fileName.endsWith('.md')) {
+    const rest = fileName.slice(prefixedPrefix.length, -3);
+    const tailDate = /^(?:(.+)_)?(\d{4}-\d{2}-\d{2})$/.exec(rest);
+    if (tailDate) {
+      const slug = tailDate[1] || '';
+      const fileDate = tailDate[2];
+      let logicalKey = 'sync';
+      if (agentFolder === '_Shared' && slug === 'board') {
+        logicalKey = 'board';
+      } else if (agentFolder === 'PM' && slug === '夜班决策') {
+        logicalKey = 'night-log';
+      } else if (slug) {
+        logicalKey = agentFolder === '_Shared' ? `doc-${slug}` : `sync-${slug}`;
+      }
+      return { fileDate, logicalKey };
+    }
+  }
+
+  // 向下兼容旧版格式：YYYY-MM-DD.md 或 YYYY-MM-DD-<slug>.md
+  const legacyMatch = /^(\d{4}-\d{2}-\d{2})(?:-(.+))?\.md$/.exec(fileName);
+  if (!legacyMatch) return null;
+  const fileDate = legacyMatch[1];
+  const suffix = legacyMatch[2] || '';
   let logicalKey = 'sync';
   if (agentFolder === '_Shared' && suffix === 'board') {
     logicalKey = 'board';
@@ -340,7 +362,7 @@ async function ensureWeeklySummaryDirectory(weekDirectory, year, month, weekFold
   if (!existsSync(readmePath)) {
     const text = `# 周记忆摘要目录（${year}-${month} · ${weekFolder}）
 
-> 严格对齐 \`SimpleFileBrain/Readme.txt\`：存放本周**逐个 Agent 的周记忆摘要**（如 \`PM.md\`、\`AssetDev.md\`、\`ArtDirector.md\`...）与全工作室总摘要 \`_StudioSummary.md\`（总文件数 ≥ 活跃 Agent 数）。  
+> 严格对齐 \`SimpleFileBrain/Readme.txt\`：存放本周**逐个 Agent 的周记忆摘要**（命名 \`<AgentId>_${year}-${month}_${weekFolder}.md\`，支持全局按角色名或周次直搜）与全工作室总摘要 \`_StudioSummary_${year}-${month}_${weekFolder}.md\`（总文件数 ≥ 活跃 Agent 数）。  
 > 规则：每个 Agent 周摘要精简控制在 15~25 行（本周交付 / 版本号 / 踩坑与决策 / 下周待办）；本周零变更的 Agent 记入总表即可，不硬编废话。
 `;
     await writeFile(readmePath, text, 'utf8');
@@ -372,7 +394,9 @@ async function updateWeekManifest(
       if (!dir.isDirectory()) continue;
       const files = await readdir(path.join(agentsRoot, dir.name), { withFileTypes: true });
       for (const f of files) {
-        if (!f.isFile() || !f.name.startsWith(dateString) || !f.name.endsWith('.md')) continue;
+        if (!f.isFile() || !f.name.endsWith('.md')) continue;
+        const info = extractArchiveFileInfo(dir.name, f.name);
+        if (!info || info.fileDate !== dateString) continue;
         const abs = path.join(agentsRoot, dir.name, f.name);
         const buf = await readFile(abs);
         todayItems.push({
@@ -412,8 +436,8 @@ ${sectionMarkerEnd}`;
     content = `# 长期记忆周归档索引（${year}-${month} · ${weekFolder}）
 
 > 目录规范（对齐 \`SimpleFileBrain/Readme.txt\`）：  
-> - 精细日记忆：\`agents/<AgentId>/YYYY-MM-DD.md\`（每人每周最多 7 份，已存在默认跳过不覆写）  
-> - 周摘要目录：\`weekly_summary/<AgentId>.md\` + \`weekly_summary/_StudioSummary.md\`
+> - 精细日记忆：\`agents/<AgentId>/<AgentId>_YYYY-MM-DD.md\`（目录缩小范围 + 文件名支持全局直搜，每人每周最多 7 份，已存在默认跳过不覆写）  
+> - 周摘要目录：\`weekly_summary/<AgentId>_${year}-${month}_${weekFolder}.md\` + \`weekly_summary/_StudioSummary_${year}-${month}_${weekFolder}.md\`
 
 ${dayBlock}
 `;

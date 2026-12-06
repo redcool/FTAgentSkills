@@ -30,8 +30,8 @@ w : 小版本, crud相关操作, agent可操作
 
 12 三层文件记忆体系（SimpleFileBrain/MemoryArchive/，对齐 Readme.txt）：
    - 短期热记忆：`Human_AI_Sync_Info/` 绝不清零，每次迭代持续覆写刷新为精简当前态（建议 ≤150 行），改完后发起波浪协作流程；常驻正典（`docsRules/`、`WorldLore/canon/`、人类 `*.txt`）永不擦除。
-   - 日级精细长期记忆：0 点后自动触发（且随时可手动补跑）零 Token 幂等归档脚本 `archive-daily-memory.mjs`，存入 `MemoryArchive/YYYY/MM/W1~W5/agents/<AgentId>/YYYY-MM-DD.md`（每人每周最多 7 份；**已存在直接跳过不覆写 + SHA-256 跨日去重**，可反复运行零副作用）。
-   - 周级摘要长期记忆：每周由 PM 将本周各 Agent 精细记忆提炼至 `MemoryArchive/YYYY/MM/W1~W5/weekly_summary/<AgentId>.md` 与 `_StudioSummary.md`（文件数 ≥ 活跃 Agent 数）；年摘要不自动生成，年底按需手动整理至 `YYYY/YEAR-SUMMARY.md`。
+   - 日级精细长期记忆：0 点后自动触发（且随时可手动补跑）零 Token 幂等归档脚本 `archive-daily-memory.mjs`，存入 `MemoryArchive/YYYY/MM/W1~W5/agents/<AgentId>/<AgentId>_YYYY-MM-DD.md`（目录缩范围 + 文件名带前缀支持全局检索，每人每周最多 7 份；**已存在直接跳过不覆写 + SHA-256 跨日去重**）。
+   - 周级摘要长期记忆：每周由 PM 将本周各 Agent 精细记忆提炼至 `MemoryArchive/YYYY/MM/W1~W5/weekly_summary/<AgentId>_YYYY-MM_Wx.md` 与 `_StudioSummary_YYYY-MM_Wx.md`（文件数 ≥ 活跃 Agent 数）；年摘要不自动生成，年底按需手动整理至 `YYYY/YEAR-SUMMARY.md`。
 
 13 工程排障与决策方法论（5Why + SWOT）：
    - 丰田 5Why 纵向追问：遇到复杂 Bug、事故复盘或反复返工时，连续追问 3~5 次 Why 直抵根因再根治（简单微操/CRUD 不搞形式主义）。
