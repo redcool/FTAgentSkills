@@ -599,10 +599,10 @@ async function runBootstrap() {
     );
   }
 
-  // 2.5 MemoryArchive 四层树状长期记忆归档中心（YYYY/MM/W1~W5/<AgentId>/YYYY-MM-DD.md）
+  // 2.5 MemoryArchive 树状长期记忆归档中心（YYYY/MM/W1~W5/agents/<AgentId>/ + weekly_summary/<AgentId>.md）
   await writeSafeFile(
     path.join(root, 'SimpleFileBrain', 'MemoryArchive', 'Readme.md'),
-    `# 长期文件记忆归档中心（${config.studioName}）\n\n- 目录树规范：\`YYYY/MM/W1~W5/<AgentId>/YYYY-MM-DD.md\`（按年/月/周/Agent 分层，按需创建不建空目录，严禁物理删除）。\n- \`YYYY/MM/W1~W5/MANIFEST.md\`：零 Token 脚本 \`archive-daily-memory.mjs\` 自动维护的周归档变更索引。\n- \`YYYY/MM/W1~W5/WEEK-SUMMARY.md\`：每周由 PM 对本周各 Agent 日档案提炼的高密度周摘要。\n- \`YYYY/YEAR-SUMMARY.md\`：年度摘要不自动生成，年底按需手动压缩全年周摘要。\n`,
+    `# 长期文件记忆归档中心（${config.studioName}）\n\n- 精细日记忆：\`YYYY/MM/W1~W5/agents/<AgentId>/YYYY-MM-DD.md\`（每人每周最多 7 份，已存在直接跳过幂等 + SHA-256 跨日去重，严禁物理删除）。\n- \`YYYY/MM/W1~W5/MANIFEST.md\`：零 Token 脚本 \`archive-daily-memory.mjs\` 自动维护的周归档索引。\n- \`YYYY/MM/W1~W5/weekly_summary/\`：每周由 PM 产出的逐角色周摘要（\`<AgentId>.md\` + \`_StudioSummary.md\`）。\n- \`YYYY/YEAR-SUMMARY.md\`：年度摘要不自动生成，年底按需手动压缩全年周摘要。\n`,
     config.dryRun,
     summary
   );

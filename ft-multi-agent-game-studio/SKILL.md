@@ -44,7 +44,7 @@ new_studio/
 │   ├── Agent_Inbox/                  # README.md + board.md + inbox-<RoleId>.md
 │   ├── Human_AI_Sync_Info/           # Tier-1 short-term working memory (overwrite-refresh <=150 lines)
 │   ├── MemoryArchive/                # Tier-2 daily snapshots & Tier-3 weekly summaries
-│   │   └── YYYY/MM/W1~W5/          # 4-level tree: Year / Month / Week / <RoleId>/YYYY-MM-DD.md + WEEK-SUMMARY.md
+│   │   └── YYYY/MM/W1~W5/          # agents/<RoleId>/YYYY-MM-DD.md (<=7/wk) + weekly_summary/<RoleId>.md
 │   ├── ProjectManager/               # PM schedules, plans & acceptance audits
 │   ├── EngineDev/                    # Engine roadmap & milestone specs
 │   ├── AssetDev/                     # Asset catalog conventions & pipeline specs
@@ -79,8 +79,8 @@ new_studio/
 2. **Three-Tier Cognitive File Memory (`SimpleFileBrain/`)**
    - **Invariant Canon Layer**: Human `*.txt` direction anchors (`Readme.txt`, `人机共享.txt`, `工作室工程目录架构.txt`), `docsRules/`, and `WorldLore/canon/` — never wiped.
    - **Tier 1 — Short-Term Working Memory (`Human_AI_Sync_Info/`)**: Overwrite-refreshed on each iteration (keep concise <= 150 lines) before triggering the next wave — prevents unbounded context bloat.
-   - **Tier 2 — Long-Term Daily Snapshots (`MemoryArchive/YYYY/MM/W1~W5/<RoleId>/YYYY-MM-DD.md`)**: Zero-token SHA-256 incremental daily snapshots organized by Year → Month → Week (`W1~W5` on demand) → Agent via `scripts/archive-daily-memory.mjs` (skips unchanged files/days).
-   - **Tier 3 — Long-Term Weekly Digests (`MemoryArchive/YYYY/MM/W1~W5/WEEK-SUMMARY.md`)**: High-density semantic summary compiled weekly by `PM` (annual digest `YYYY/YEAR-SUMMARY.md` stays manual by design).
+   - **Tier 2 — Long-Term Daily Snapshots (`MemoryArchive/YYYY/MM/W1~W5/agents/<RoleId>/YYYY-MM-DD.md`)**: Zero-token idempotent daily snapshots (skip-if-exists + SHA-256 cross-day dedup, safe to re-run anytime after 00:00 via `scripts/archive-daily-memory.mjs --yesterday`).
+   - **Tier 3 — Long-Term Weekly Digests (`MemoryArchive/YYYY/MM/W1~W5/weekly_summary/<RoleId>.md`)**: Per-agent weekly semantic summaries + `_StudioSummary.md` compiled by `PM` (annual digest `YYYY/YEAR-SUMMARY.md` stays manual by design).
    - **Engineering Thinking Discipline**: Apply **Toyota 5-Why** (3–5 deep whys) for root-cause debugging/postmortems and **SWOT** 4-quadrant matrices for major architecture/tooling trade-offs.
 
 3. **File-Based Work-Order Bus (`SimpleFileBrain/Agent_Inbox/`)**
@@ -153,7 +153,7 @@ Follow `SimpleFileBrain/Readme.txt`: agents always communicate via Markdown file
 # Wake an existing idle role session to read its latest inbox / target md
 node ./scripts/notify-agent.mjs --target <new_studio_dir> --to ToolsDev --ticket T-20261205-016 --async
 
-# Archive today's changed working-memory files into MemoryArchive/YYYY/MM/W1~W5/<RoleId>/ (zero LLM tokens)
+# Archive yesterday's (or today's) changed working-memory files into MemoryArchive/YYYY/MM/W1~W5/agents/<RoleId>/ (idempotent, zero LLM tokens)
 node ./scripts/archive-daily-memory.mjs --target <new_studio_dir>
 ```
 

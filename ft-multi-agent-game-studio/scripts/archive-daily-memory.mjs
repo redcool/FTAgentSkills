@@ -1,25 +1,30 @@
 #!/usr/bin/env node
 /**
- * archive-daily-memory.mjs — 零 Token 消耗的四层树状长期记忆增量归档脚本（Node 18+ 零依赖）。
+ * archive-daily-memory.mjs — 零 Token 消耗、严格幂等的长期记忆树状归档脚本（Node 18+ 零依赖）。
  *
- * 目录树结构（工作室-人机同步信息-年 / 月 / 周 / Agent）：
+ * 严格对齐 SimpleFileBrain/Readme.txt 群体记忆目录树：
  *   SimpleFileBrain/MemoryArchive/
- *   └── YYYY/                          # 年（根部可放手动年度摘要 YEAR-SUMMARY.md）
+ *   └── YYYY/                          # 年（如 2026）
  *       └── MM/                        # 月（01~12，按需创建）
- *           └── W1~W5/                 # 周（ceil(日/7)，根部放周摘要 WEEK-SUMMARY.md 与周清单 MANIFEST.md）
- *               ├── PM/                # Agent 专属目录（仅当日发生变更才落盘）
- *               │   ├── YYYY-MM-DD.md
- *               │   └── YYYY-MM-DD-夜班决策.md
- *               ├── FTEngineMaster/
- *               ├── ...
- *               └── _Shared/           # 全局共享文档（board.md、工具手册等）
+ *           └── W1~W5/                 # 周（4-5 个周目录，ceil(日/7)）
+ *               ├── MANIFEST.md        # 本周归档索引（脚本自动维护）
+ *               ├── agents/            # 精细记忆：逐个 Agent 目录（每人每周最多 7 个日 md）
+ *               │   ├── PM/
+ *               │   │   ├── YYYY-MM-DD.md
+ *               │   │   └── YYYY-MM-DD-夜班决策.md
+ *               │   ├── ArtDirector/
+ *               │   ├── AssetDev/
+ *               │   └── _Shared/       # 全局共享文档（board.md、工具手册等）
+ *               └── weekly_summary/    # 周记忆摘要目录（文件数 >= Agent 数：每人 1 份 + _StudioSummary.md）
  *
- * 核心特性：
- * 1. 按时间正序扫描全部历史四层归档建立 SHA-256 指纹表，仅拷贝当日真实变更的文件（无变更跳过不建空目录）。
- * 2. 严格只增不删，绝不物理删除任何历史归档文件。
+ * 两大核心去重保障（支持任意重复执行，0 副作用）：
+ * 1. 目标路径已存在即跳过（默认绝不覆写已归档文件，确保历史只增不改；仅 --overwrite 显式放行）。
+ * 2. 跨日内容去重（SHA-256）：与该 Agent 最近一次历史归档指纹完全一致时跳过，避免无改动天重复堆文件（--full 可强制落盘）。
+ * 3. 严禁物理删除任何文件或目录。
  *
  * 用法：
- *   node archive-daily-memory.mjs --target <studio-dir> [--date YYYY-MM-DD] [--source-dir <snapshot-dir>] [--full] [--dry-run]
+ *   node archive-daily-memory.mjs --target <studio-dir> [--date YYYY-MM-DD | --yesterday]
+ *                                 [--source-dir <snapshot-dir>] [--full] [--overwrite] [--dry-run]
  */
 
 import { createHash } from 'node:crypto';
@@ -37,11 +42,12 @@ const KNOWN_ROLE_MAP = [
   { match: 'FT引擎开发大师', folder: 'FTEngineMaster', isPrimary: true },
   { match: '宽基组件化引擎', folder: 'FTEngineMaster', isPrimary: false, slug: '宽基组件化引擎' },
   { match: '资产管家', folder: 'AssetDev', isPrimary: true },
+  { match: '美术与TA高手', folder: 'ArtDirector', isPrimary: true },
+  { match: '美术', folder: 'ArtDirector', isPrimary: true },
+  { match: '艺术', folder: 'ArtDirector', isPrimary: true },
   { match: '工具开发', folder: 'ToolsDev', isPrimary: true },
   { match: '世界观主笔', folder: 'WorldWriter', isPrimary: true },
   { match: '游戏策划高手', folder: 'GameDesigner', isPrimary: true },
-  { match: '美术', folder: 'ArtDirector', isPrimary: true },
-  { match: '艺术', folder: 'ArtDirector', isPrimary: true },
   { match: 'QA', folder: 'QA', isPrimary: true },
   { match: '项目经理', folder: 'PM', isPrimary: true },
 ];
@@ -51,6 +57,12 @@ function formatLocalDate(dateObject) {
   const month = String(dateObject.getMonth() + 1).padStart(2, '0');
   const day = String(dateObject.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+function getYesterdayDateString(nowDate = new Date()) {
+  const d = new Date(nowDate.getTime());
+  d.setDate(d.getDate() - 1);
+  return formatLocalDate(d);
 }
 
 function parseDateParts(dateString) {
@@ -70,7 +82,9 @@ function parseArguments(argv) {
     targetDirectory: '',
     sourceDirectory: '',
     dateString: formatLocalDate(new Date()),
+    useYesterday: false,
     fullSnapshot: false,
+    overwriteExisting: false,
     dryRun: false,
   };
 
@@ -85,15 +99,25 @@ function parseArguments(argv) {
     } else if (token === '--date' && argv[index + 1]) {
       parsed.dateString = argv[index + 1].trim();
       index += 1;
+    } else if (token === '--yesterday') {
+      parsed.useYesterday = true;
     } else if (token === '--full') {
       parsed.fullSnapshot = true;
+    } else if (token === '--overwrite') {
+      parsed.overwriteExisting = true;
     } else if (token === '--dry-run') {
       parsed.dryRun = true;
     }
   }
 
+  if (parsed.useYesterday) {
+    parsed.dateString = getYesterdayDateString();
+  }
+
   if (!parsed.targetDirectory) {
-    throw new Error('用法：node archive-daily-memory.mjs --target <工作室根目录> [--date YYYY-MM-DD] [--source-dir <快照目录>] [--full] [--dry-run]');
+    throw new Error(
+      '用法：node archive-daily-memory.mjs --target <工作室根目录> [--date YYYY-MM-DD | --yesterday] [--source-dir <快照目录>] [--full] [--overwrite] [--dry-run]'
+    );
   }
   parseDateParts(parsed.dateString);
   return parsed;
@@ -104,10 +128,12 @@ function computeSha256(bufferOrString) {
 }
 
 function sanitizeSegment(raw) {
-  return String(raw || 'Misc')
-    .replace(/[\\/:*?"<>|]/g, '_')
-    .replace(/\s+/g, '_')
-    .trim() || 'Misc';
+  return (
+    String(raw || 'Misc')
+      .replace(/[\\/:*?"<>|]/g, '_')
+      .replace(/\s+/g, '_')
+      .trim() || 'Misc'
+  );
 }
 
 function classifySourceFile(fileName, dateString) {
@@ -178,6 +204,27 @@ function extractArchiveFileInfo(agentFolder, fileName) {
   return { fileDate, logicalKey };
 }
 
+async function scanAgentContainer(containerPath, currentDateString, datedRecords) {
+  if (!existsSync(containerPath)) return;
+  const agentEntries = await readdir(containerPath, { withFileTypes: true });
+  for (const agentEntry of agentEntries) {
+    if (!agentEntry.isDirectory()) continue;
+    if (agentEntry.name === 'weekly_summary' || agentEntry.name === 'agents') continue;
+    const agentPath = path.join(containerPath, agentEntry.name);
+    const files = await readdir(agentPath, { withFileTypes: true });
+    for (const file of files) {
+      if (!file.isFile() || !file.name.endsWith('.md')) continue;
+      const info = extractArchiveFileInfo(agentEntry.name, file.name);
+      if (!info || info.fileDate >= currentDateString) continue;
+      datedRecords.push({
+        fileDate: info.fileDate,
+        fingerprintKey: `${agentEntry.name}/${info.logicalKey}`,
+        filePath: path.join(agentPath, file.name),
+      });
+    }
+  }
+}
+
 async function loadLatestPreviousHashes(archiveRootDirectory, currentDateString) {
   const previousHashes = new Map();
   let latestArchiveDate = null;
@@ -198,27 +245,20 @@ async function loadLatestPreviousHashes(archiveRootDirectory, currentDateString)
       for (const weekEntry of weekEntries) {
         if (!weekEntry.isDirectory() || !/^W[1-5]$/.test(weekEntry.name)) continue;
         const weekPath = path.join(monthPath, weekEntry.name);
-        const agentEntries = await readdir(weekPath, { withFileTypes: true });
-        for (const agentEntry of agentEntries) {
-          if (!agentEntry.isDirectory()) continue;
-          const agentPath = path.join(weekPath, agentEntry.name);
-          const files = await readdir(agentPath, { withFileTypes: true });
-          for (const file of files) {
-            if (!file.isFile() || !file.name.endsWith('.md')) continue;
-            const info = extractArchiveFileInfo(agentEntry.name, file.name);
-            if (!info || info.fileDate >= currentDateString) continue;
-            datedRecords.push({
-              fileDate: info.fileDate,
-              fingerprintKey: `${agentEntry.name}/${info.logicalKey}`,
-              filePath: path.join(agentPath, file.name),
-            });
-          }
+        // 优先扫描新标准结构 Wk/agents/<AgentId>/，同时向下兼容旧版 Wk/<AgentId>/
+        const agentsDir = path.join(weekPath, 'agents');
+        if (existsSync(agentsDir)) {
+          await scanAgentContainer(agentsDir, currentDateString, datedRecords);
+        } else {
+          await scanAgentContainer(weekPath, currentDateString, datedRecords);
         }
       }
     }
   }
 
-  datedRecords.sort((a, b) => a.fileDate.localeCompare(b.fileDate) || a.fingerprintKey.localeCompare(b.fingerprintKey));
+  datedRecords.sort(
+    (a, b) => a.fileDate.localeCompare(b.fileDate) || a.fingerprintKey.localeCompare(b.fingerprintKey)
+  );
   for (const rec of datedRecords) {
     const buf = await readFile(rec.filePath);
     previousHashes.set(rec.fingerprintKey, computeSha256(buf));
@@ -293,25 +333,69 @@ async function collectCandidateFiles(brainDirectory, dateString, explicitSourceD
   return candidates.sort((a, b) => a.fingerprintKey.localeCompare(b.fingerprintKey));
 }
 
-async function updateWeekManifest(weekDirectory, year, month, weekFolder, dateString, changedFiles, unchangedCount, latestArchiveDate, fullSnapshot) {
+async function ensureWeeklySummaryDirectory(weekDirectory, year, month, weekFolder) {
+  const summaryDir = path.join(weekDirectory, 'weekly_summary');
+  await mkdir(summaryDir, { recursive: true });
+  const readmePath = path.join(summaryDir, 'Readme.md');
+  if (!existsSync(readmePath)) {
+    const text = `# 周记忆摘要目录（${year}-${month} · ${weekFolder}）
+
+> 严格对齐 \`SimpleFileBrain/Readme.txt\`：存放本周**逐个 Agent 的周记忆摘要**（如 \`PM.md\`、\`AssetDev.md\`、\`ArtDirector.md\`...）与全工作室总摘要 \`_StudioSummary.md\`（总文件数 ≥ 活跃 Agent 数）。  
+> 规则：每个 Agent 周摘要精简控制在 15~25 行（本周交付 / 版本号 / 踩坑与决策 / 下周待办）；本周零变更的 Agent 记入总表即可，不硬编废话。
+`;
+    await writeFile(readmePath, text, 'utf8');
+  }
+}
+
+async function updateWeekManifest(
+  weekDirectory,
+  year,
+  month,
+  weekFolder,
+  dateString,
+  writtenFiles,
+  skippedExistingCount,
+  skippedUnchangedCount,
+  latestArchiveDate,
+  fullSnapshot
+) {
   const manifestPath = path.join(weekDirectory, 'MANIFEST.md');
   const sectionMarkerStart = `<!-- DAY:${dateString}:START -->`;
   const sectionMarkerEnd = `<!-- DAY:${dateString}:END -->`;
 
-  const rows = changedFiles
-    .map(
-      (file) =>
-        `| \`${file.agentFolder}/${file.archiveFileName}\` | \`${file.sourceRelativePath}\` | ${file.bytes} B | \`${file.sha256.slice(0, 12)}\` |`
-    )
+  // 合并当日已在磁盘上的全部归档条目，确保重复补跑新增角色时清单不丢失同日先前条目
+  const agentsRoot = path.join(weekDirectory, 'agents');
+  const todayItems = [];
+  if (existsSync(agentsRoot)) {
+    const agentDirs = await readdir(agentsRoot, { withFileTypes: true });
+    for (const dir of agentDirs) {
+      if (!dir.isDirectory()) continue;
+      const files = await readdir(path.join(agentsRoot, dir.name), { withFileTypes: true });
+      for (const f of files) {
+        if (!f.isFile() || !f.name.startsWith(dateString) || !f.name.endsWith('.md')) continue;
+        const abs = path.join(agentsRoot, dir.name, f.name);
+        const buf = await readFile(abs);
+        todayItems.push({
+          rel: `agents/${dir.name}/${f.name}`,
+          bytes: buf.length,
+          sha12: computeSha256(buf).slice(0, 12),
+        });
+      }
+    }
+  }
+  todayItems.sort((a, b) => a.rel.localeCompare(b.rel));
+
+  const rows = todayItems
+    .map((item) => `| \`${item.rel}\` | ${item.bytes} B | \`${item.sha12}\` |`)
     .join('\n');
 
   const dayBlock = `${sectionMarkerStart}
-## ${dateString}（${fullSnapshot ? '全量快照' : '增量去重快照'}）
+## ${dateString}（${fullSnapshot ? '全量快照' : '幂等增量快照'}）
 
-> 对照基线：${latestArchiveDate || '首次归档（全量基线）'} · 当日变更归档：**${changedFiles.length}** 份 · 未变更跳过：**${unchangedCount}** 份
+> 对照基线：${latestArchiveDate || '首次归档（全量基线）'} · 当日累计在档：**${todayItems.length}** 份（本次新写入 ${writtenFiles.length} / 已存在跳过 ${skippedExistingCount} / 无变更跳过 ${skippedUnchangedCount}）
 
-| 归档路径（相对 \`${year}/${month}/${weekFolder}/\`） | 来源路径（相对 \`SimpleFileBrain/\`） | 字节数 | SHA-256（前 12 位） |
-| --- | --- | ---: | --- |
+| 归档路径（相对 \`${year}/${month}/${weekFolder}/\`） | 字节数 | SHA-256（前 12 位） |
+| --- | ---: | --- |
 ${rows}
 ${sectionMarkerEnd}`;
 
@@ -327,8 +411,9 @@ ${sectionMarkerEnd}`;
   } else {
     content = `# 长期记忆周归档索引（${year}-${month} · ${weekFolder}）
 
-> 目录规范：\`SimpleFileBrain/MemoryArchive/${year}/${month}/${weekFolder}/<AgentId>/YYYY-MM-DD.md\`  
-> 本周语义摘要：\`WEEK-SUMMARY.md\`（每周由 \`PM\` 对本周各 Agent 日级精细记忆提炼生成）
+> 目录规范（对齐 \`SimpleFileBrain/Readme.txt\`）：  
+> - 精细日记忆：\`agents/<AgentId>/YYYY-MM-DD.md\`（每人每周最多 7 份，已存在默认跳过不覆写）  
+> - 周摘要目录：\`weekly_summary/<AgentId>.md\` + \`weekly_summary/_StudioSummary.md\`
 
 ${dayBlock}
 `;
@@ -347,6 +432,7 @@ async function runDailyArchive() {
   const { year, month, weekFolder } = parseDateParts(config.dateString);
   const archiveRootDirectory = path.join(brainDirectory, 'MemoryArchive');
   const weekDirectory = path.join(archiveRootDirectory, year, month, weekFolder);
+  const agentsRootDirectory = path.join(weekDirectory, 'agents');
 
   const { latestArchiveDate, previousHashes } = await loadLatestPreviousHashes(
     archiveRootDirectory,
@@ -358,31 +444,44 @@ async function runDailyArchive() {
     config.sourceDirectory
   );
 
-  const changedFiles = [];
-  const unchangedFiles = [];
+  const filesToWrite = [];
+  const skippedExisting = [];
+  const skippedUnchanged = [];
 
   for (const candidate of candidates) {
+    const destPath = path.join(agentsRootDirectory, candidate.agentFolder, candidate.archiveFileName);
+    const relPath = `agents/${candidate.agentFolder}/${candidate.archiveFileName}`;
+
+    // 去重 1：目标日记忆文件已存在则直接跳过（严格幂等，可任意重复运行）
+    if (existsSync(destPath) && !config.overwriteExisting) {
+      skippedExisting.push(relPath);
+      continue;
+    }
+
     const contentBuffer = await readFile(candidate.sourceAbsolutePath);
     const sha256 = computeSha256(contentBuffer);
     const previousHash = previousHashes.get(candidate.fingerprintKey);
     const isChanged = config.fullSnapshot || !previousHash || previousHash !== sha256;
 
+    // 去重 2：相对该 Agent 最近一次历史归档无实质内容变动则跳过
     if (isChanged) {
-      changedFiles.push({ ...candidate, contentBuffer, sha256, bytes: contentBuffer.length });
+      filesToWrite.push({ ...candidate, destPath, relPath, contentBuffer, sha256, bytes: contentBuffer.length });
     } else {
-      unchangedFiles.push(candidate.fingerprintKey);
+      skippedUnchanged.push(relPath);
     }
   }
 
-  if (changedFiles.length === 0) {
+  if (filesToWrite.length === 0) {
     process.stdout.write(
       `${JSON.stringify(
         {
-          status: 'skipped-no-changes',
+          status: skippedExisting.length > 0 ? 'skipped-already-archived' : 'skipped-no-changes',
           date: config.dateString,
           weekDirectory,
           comparedAgainst: latestArchiveDate,
-          unchangedCount: unchangedFiles.length,
+          writtenCount: 0,
+          skippedExistingCount: skippedExisting.length,
+          skippedUnchangedCount: skippedUnchanged.length,
         },
         null,
         2
@@ -392,11 +491,11 @@ async function runDailyArchive() {
   }
 
   if (!config.dryRun) {
-    await mkdir(weekDirectory, { recursive: true });
-    for (const file of changedFiles) {
-      const agentDirectory = path.join(weekDirectory, file.agentFolder);
-      await mkdir(agentDirectory, { recursive: true });
-      await writeFile(path.join(agentDirectory, file.archiveFileName), file.contentBuffer);
+    await mkdir(agentsRootDirectory, { recursive: true });
+    await ensureWeeklySummaryDirectory(weekDirectory, year, month, weekFolder);
+    for (const file of filesToWrite) {
+      await mkdir(path.dirname(file.destPath), { recursive: true });
+      await writeFile(file.destPath, file.contentBuffer);
     }
     await updateWeekManifest(
       weekDirectory,
@@ -404,8 +503,9 @@ async function runDailyArchive() {
       month,
       weekFolder,
       config.dateString,
-      changedFiles,
-      unchangedFiles.length,
+      filesToWrite,
+      skippedExisting.length,
+      skippedUnchanged.length,
       latestArchiveDate,
       config.fullSnapshot
     );
@@ -418,9 +518,10 @@ async function runDailyArchive() {
         date: config.dateString,
         weekDirectory,
         comparedAgainst: latestArchiveDate,
-        archivedCount: changedFiles.length,
-        unchangedSkippedCount: unchangedFiles.length,
-        archivedFiles: changedFiles.map((file) => `${file.agentFolder}/${file.archiveFileName}`),
+        writtenCount: filesToWrite.length,
+        skippedExistingCount: skippedExisting.length,
+        skippedUnchangedCount: skippedUnchanged.length,
+        writtenFiles: filesToWrite.map((file) => file.relPath),
       },
       null,
       2
