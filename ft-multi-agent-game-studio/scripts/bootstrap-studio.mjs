@@ -577,22 +577,10 @@ async function runBootstrap() {
     );
   }
 
-  // 2.5 MemoryArchive 长期记忆归档中心（daily 日精细 + weekly 周摘要）
+  // 2.5 MemoryArchive 四层树状长期记忆归档中心（YYYY/MM/W1~W5/<AgentId>/YYYY-MM-DD.md）
   await writeSafeFile(
     path.join(root, 'SimpleFileBrain', 'MemoryArchive', 'Readme.md'),
-    `# 长期文件记忆归档中心（${config.studioName}）\n\n- \`daily/human_ai_sync_info_YYYY-MM-DD/\`：零 Token 增量日快照（仅归档当日变更文件，永久只读留档）。\n- \`weekly/human_ai_sync_info_YYYY-MM_Wxx/\`：每周由 PM 对本周日档案提炼的高密度周摘要。\n- 年度摘要：不自动生成，年底按需手动压缩全年周摘要。\n`,
-    config.dryRun,
-    summary
-  );
-  await writeSafeFile(
-    path.join(root, 'SimpleFileBrain', 'MemoryArchive', 'daily', 'Readme.md'),
-    '# 日级精细长期记忆目录（`human_ai_sync_info_YYYY-MM-DD/`，严禁物理删除）\n',
-    config.dryRun,
-    summary
-  );
-  await writeSafeFile(
-    path.join(root, 'SimpleFileBrain', 'MemoryArchive', 'weekly', 'Readme.md'),
-    '# 周级摘要长期记忆目录（`human_ai_sync_info_YYYY-MM_Wxx/`，每周由 PM 提炼）\n',
+    `# 长期文件记忆归档中心（${config.studioName}）\n\n- 目录树规范：\`YYYY/MM/W1~W5/<AgentId>/YYYY-MM-DD.md\`（按年/月/周/Agent 分层，按需创建不建空目录，严禁物理删除）。\n- \`YYYY/MM/W1~W5/MANIFEST.md\`：零 Token 脚本 \`archive-daily-memory.mjs\` 自动维护的周归档变更索引。\n- \`YYYY/MM/W1~W5/WEEK-SUMMARY.md\`：每周由 PM 对本周各 Agent 日档案提炼的高密度周摘要。\n- \`YYYY/YEAR-SUMMARY.md\`：年度摘要不自动生成，年底按需手动压缩全年周摘要。\n`,
     config.dryRun,
     summary
   );

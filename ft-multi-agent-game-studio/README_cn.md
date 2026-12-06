@@ -119,7 +119,7 @@ node scripts/spawn-studio-sessions.mjs --target ./new_studio --start FTEngineMas
 # 唤醒已有空闲角色会话读取最新收件箱并开工（--async 后台异步触发，自动跳过忙碌中会话）
 node scripts/notify-agent.mjs --target ./new_studio --to ToolsDev --ticket T-20261205-016 --async
 
-# 每日收工执行零 Token 增量日归档（生成 MemoryArchive/daily/human_ai_sync_info_YYYY-MM-DD/）
+# 每日收工执行零 Token 增量日归档（生成 MemoryArchive/YYYY/MM/W1~W5/<RoleId>/YYYY-MM-DD.md）
 node scripts/archive-daily-memory.mjs --target ./new_studio
 ```
 
