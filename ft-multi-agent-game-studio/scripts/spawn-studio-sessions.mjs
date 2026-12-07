@@ -12,7 +12,7 @@
  *    - 自动降级输出各角色开箱即用的上岗口令清单（JSON + 文本），供手动粘贴或外部启动器消费。
  *
  * 用法：
- *   node spawn-studio-sessions.mjs --target <studio-dir> [--roles QA,AssetDev]
+ *   node spawn-studio-sessions.mjs --target <studio-dir> [--project <ProjectName>] [--roles QA,AssetDev]
  *                                  [--start QA | --start-all] [--model pro]
  *                                  [--include-self] [--dry-run]
  */
@@ -25,6 +25,7 @@ import process from 'node:process';
 function parseArguments(argv) {
   const parsed = {
     targetDirectory: '',
+    projectName: '',
     rolesFilter: null,
     startRoles: new Set(),
     startAll: false,
@@ -37,6 +38,9 @@ function parseArguments(argv) {
     const token = argv[index];
     if (token === '--target' && argv[index + 1]) {
       parsed.targetDirectory = path.resolve(argv[index + 1]);
+      index += 1;
+    } else if (token === '--project' && argv[index + 1]) {
+      parsed.projectName = argv[index + 1].trim();
       index += 1;
     } else if (token === '--roles' && argv[index + 1]) {
       parsed.rolesFilter = argv[index + 1]
@@ -68,10 +72,11 @@ function parseArguments(argv) {
 }
 
 /**
- * 从 SimpleFileBrain/Agent_Inbox/README.md 的角色映射表解析全员清单。
+ * 从 SimpleFileBrain[_<ProjectName>]/Agent_Inbox/README.md 的角色映射表解析全员清单。
  */
-async function loadRolesFromInboxReadme(targetDirectory) {
-  const readmePath = path.join(targetDirectory, 'SimpleFileBrain', 'Agent_Inbox', 'README.md');
+async function loadRolesFromInboxReadme(targetDirectory, projectName = '') {
+  const brainDirName = projectName ? `SimpleFileBrain_${projectName}` : 'SimpleFileBrain';
+  const readmePath = path.join(targetDirectory, brainDirName, 'Agent_Inbox', 'README.md');
   if (!existsSync(readmePath)) {
     throw new Error(`未找到角色总线协议文件：${readmePath}`);
   }
@@ -107,7 +112,11 @@ async function loadRolesFromInboxReadme(targetDirectory) {
   return roles;
 }
 
-function buildRoleOnboardingPrompt(role) {
+function buildRoleOnboardingPrompt(role, projectName = '') {
+  if (projectName) {
+    const brainName = `SimpleFileBrain_${projectName}`;
+    return `你好！你是子项目「${projectName}」专职「${role.label}」（角色 ID：${role.id}）。请先阅读中台 SimpleFileBrain/docsRules/（Agent工作纪律.md 含第17条 .bat CRLF 与第18条中台PM单口网关）及本项目专属大脑 ${brainName}/Readme.md、${brainName}/Agent_Inbox/board.md 与 ${brainName}/Human_AI_Sync_Info/${role.syncFile}，然后检查并执行 ${brainName}/Agent_Inbox/${role.inboxFile} 中的 [DISPATCHED] 工单。严禁直接给中台 4 席发工单——任何需要引擎/资产/世界观/工具支持的跨层需求，统一提报本项目 PM_Ops_${projectName} 转中台 SimpleFileBrain/Agent_Inbox/inbox-PM_Ops.md 排优分单。`;
+  }
   const baseHeader = `你好！你是本工作室专职「${role.label}」（角色 ID：${role.id}）。`;
   const commonRead = `请先按顺序阅读 SimpleFileBrain/Readme.txt、SimpleFileBrain/docsRules/（Agent工作纪律.md 与 Agent代码工程纪律.md）、SimpleFileBrain/Agent_Inbox/board.md 与 SimpleFileBrain/Human_AI_Sync_Info/${role.syncFile} 中的必读清单，然后检查并执行 SimpleFileBrain/Agent_Inbox/${role.inboxFile} 中的 [DISPATCHED] 工单。`;
 
@@ -167,7 +176,7 @@ function findExistingConversationForRole(conversations, role, roleTag) {
 
 async function runSpawner() {
   const config = parseArguments(process.argv.slice(2));
-  const allRoles = await loadRolesFromInboxReadme(config.targetDirectory);
+  const allRoles = await loadRolesFromInboxReadme(config.targetDirectory, config.projectName);
 
   // 过滤非 Antigravity 平台（如 DSH）并按 --roles 筛选
   const selectedRoles = allRoles.filter((role) => {
@@ -192,7 +201,7 @@ async function runSpawner() {
       roleId: role.id,
       title: `_${role.id}_ ${role.label}`,
       platform: role.platform,
-      prompt: buildRoleOnboardingPrompt(role),
+      prompt: buildRoleOnboardingPrompt(role, config.projectName),
     }));
     process.stdout.write(
       `${JSON.stringify(
@@ -203,7 +212,7 @@ async function runSpawner() {
           externalPlatformRoles: nonAgRoles.map((role) => ({
             roleId: role.id,
             platform: role.platform,
-            prompt: buildRoleOnboardingPrompt(role),
+            prompt: buildRoleOnboardingPrompt(role, config.projectName),
           })),
         },
         null,
@@ -246,13 +255,15 @@ async function runSpawner() {
     const createPayload = {
       title,
       model: config.model,
-      tags: ['ft-studio', roleTag],
+      tags: config.projectName
+        ? ['ft-studio', `ft-project:${config.projectName}`, roleTag]
+        : ['ft-studio', roleTag],
     };
     if (projectId) {
       createPayload.projectId = projectId;
     }
     if (shouldStart) {
-      createPayload.prompt = [{ text: buildRoleOnboardingPrompt(role) }];
+      createPayload.prompt = [{ text: buildRoleOnboardingPrompt(role, config.projectName) }];
     }
 
     if (config.dryRun) {

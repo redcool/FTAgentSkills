@@ -53,3 +53,7 @@ w : 小版本, crud相关操作, agent可操作
 17. **Windows 批处理脚本（`startGame.bat` 等 `.bat` / `.cmd`）必须使用 `CRLF` 换行符**：
    - Windows `cmd.exe` 对 Unix `LF`（`\n`）换行的 `.bat` / `.cmd` 文件会出现解析异常或直接无法运行。
    - 凡新建或修改任何 `.bat` / `.cmd` 脚本（含各项目根目录 `startGame.bat`），**一律强制保存为 `CRLF`（`\r\n`）换行符（UTF-8 无 BOM + `chcp 65001`）**，严禁写入裸 `LF`；并在项目 `.gitattributes` 中建议锁定 `*.bat text eol=crlf` 与 `*.cmd text eol=crlf` 防止跨端或工具改写回 `LF`，`QA` 验收与发版门禁必查此项。
+
+18. **MoE 联邦多项目架构、中台 `PM_Ops` 单口网关与项目独立大脑（对齐 `ProjectManager/MoE联邦多项目工作室架构规范v2.md`）**：
+   - **中台 4 席**（`WorldWriter` / `FTEngineMaster` / `AssetDev` / `ToolsDev`）共用中台记忆 `SimpleFileBrain/`；**各子项目 5 席**（`执行PM` / `策划` / `艺术` / `研发` / `测试`）独享各自独立本地 Git 记忆仓 `SimpleFileBrain_<项目名>/`，支持按 MoE 稀疏激活或全项目并行零锁冲突运行。
+   - **跨层单口网关防撕裂铁律**：子项目 Agent 严禁直接给中台 4 席派单或拉会！所有跨项目共性需求必须由本项目 `执行PM` 统一提报至中台 **`PM_Ops`**（`SimpleFileBrain/Agent_Inbox/inbox-PM_Ops.md`），由中台 `PM_Ops` 去重、合单、排优后再分派给中台 4 席并回传结果；子项目间默认零直接通信（允许按需只读查阅兄弟项目大脑，但优先读中台大脑）。

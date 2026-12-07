@@ -161,9 +161,15 @@ node ./scripts/create-meeting.mjs --target <new_studio_dir> --host PM --topic "<
 
 # Create a serial self-driving Worklist .md (7 通用工作列表.md -> one item per review cycle)
 node ./scripts/create-worklist.mjs --target <new_studio_dir> --to FTEngineMaster --title "<WorklistTitle>" --items "W1:Task1,W2:Task2"
+
+# Initialize a MoE federated per-project brain (SimpleFileBrain_<ProjectName> with local Git repo & 5-role pod)
+node ./scripts/create-project-brain.mjs --target <new_studio_dir> --project <ProjectName> --label "<DisplayName>" --init-git
+
+# Batch-spawn the 5-role project pod sessions (PM_Ops / Designer / Art / Dev / QA)
+node ./scripts/spawn-studio-sessions.mjs --target <new_studio_dir> --project <ProjectName> --dry-run
 ```
 
-See [roundtable-meeting-protocol.md](./references/roundtable-meeting-protocol.md) and [worklist-protocol.md](./references/worklist-protocol.md) for the exact multi-agent meeting and serial Worklist state-machine protocols.
+See [roundtable-meeting-protocol.md](./references/roundtable-meeting-protocol.md), [worklist-protocol.md](./references/worklist-protocol.md), and [moe-federated-studio.md](./references/moe-federated-studio.md) for the exact protocols.
 
 ---
 
