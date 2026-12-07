@@ -37,6 +37,7 @@
 • 日志输出：关键业务逻辑必须包含结构化日志（Logging），严禁使用 print() 作为生产环境输出。
 • 错误处理：捕获异常时必须明确具体异常类型，禁止使用空的 except: 吞掉错误。
 • 注释语言：代码内注释一律使用中文，简明扼要说明“为什么这么做”，而不是复述代码字面在写什么。
+• Windows 脚本换行符红线：所有 `.bat` / `.cmd` 批处理脚本（如根目录 `startGame.bat`）必须使用 `CRLF`（`\r\n`）换行符，严禁写入 `LF`（`\n`）导致 Windows `cmd.exe` 无法运行；推荐配合 `.gitattributes` 锁定 `*.bat text eol=crlf`、`*.cmd text eol=crlf`。
 
 六、 安全与权限红线（Safety & Boundaries）
 

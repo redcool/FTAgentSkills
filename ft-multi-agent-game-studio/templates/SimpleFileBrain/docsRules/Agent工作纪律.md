@@ -49,3 +49,7 @@ w : 小版本, crud相关操作, agent可操作
 16. **串行工作列表自驱规范（对齐 `7 通用工作列表.md`）**：
    - 对于同一 Agent 前后强依赖的串行多步任务（如引擎多模块演进、分阶段重构），统一采用单文件**「串行工作列表（Worklist `.md`）」**存放在 `Human_AI_Sync_Info/agents/<to>/<to>_YYYY-MM-DD_<主题>工作列表.md`（0 点自动 1:1 归档至周目录）。
    - **做一项 → 验一项 → 推一项**：执行 Agent 每次被唤醒只攻克第一条 `[CHANGES_REQUESTED]` 或 `[PENDING]` 子项 `Wk`，完工后置 `[REVIEWING]` 并通知发起人 / `PM_Ops`；验收通过写 `[0-100]` 评分与精简 4 行 SWOT、置 `[DONE]` 后唤醒推进 `W(k+1)`，未通过置 `[CHANGES_REQUESTED]` 写清原因原地返修（单子项连驳超 2 次升级 `PM`/人类）。严禁跳序连做与擅自 `git commit/push`。
+
+17. **Windows 批处理脚本（`startGame.bat` 等 `.bat` / `.cmd`）必须使用 `CRLF` 换行符**：
+   - Windows `cmd.exe` 对 Unix `LF`（`\n`）换行的 `.bat` / `.cmd` 文件会出现解析异常或直接无法运行。
+   - 凡新建或修改任何 `.bat` / `.cmd` 脚本（含各项目根目录 `startGame.bat`），**一律强制保存为 `CRLF`（`\r\n`）换行符（UTF-8 无 BOM + `chcp 65001`）**，严禁写入裸 `LF`；并在项目 `.gitattributes` 中建议锁定 `*.bat text eol=crlf` 与 `*.cmd text eol=crlf` 防止跨端或工具改写回 `LF`，`QA` 验收与发版门禁必查此项。
