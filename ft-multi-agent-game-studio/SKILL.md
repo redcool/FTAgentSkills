@@ -155,7 +155,15 @@ node ./scripts/notify-agent.mjs --target <new_studio_dir> --to ToolsDev --ticket
 
 # Archive yesterday's (or today's) changed working-memory files into MemoryArchive/YYYY/MM/W1~W5/agents/<RoleId>/ (idempotent, zero LLM tokens)
 node ./scripts/archive-daily-memory.mjs --target <new_studio_dir>
+
+# Create a single-file multi-agent roundtable meeting (Scheme 2 -> Human_AI_Sync_Info/meetings/)
+node ./scripts/create-meeting.mjs --target <new_studio_dir> --host PM --topic "<Topic>" --participants "RoleA,RoleB"
+
+# Create a serial self-driving Worklist .md (7 通用工作列表.md -> one item per review cycle)
+node ./scripts/create-worklist.mjs --target <new_studio_dir> --to FTEngineMaster --title "<WorklistTitle>" --items "W1:Task1,W2:Task2"
 ```
+
+See [roundtable-meeting-protocol.md](./references/roundtable-meeting-protocol.md) and [worklist-protocol.md](./references/worklist-protocol.md) for the exact multi-agent meeting and serial Worklist state-machine protocols.
 
 ---
 
