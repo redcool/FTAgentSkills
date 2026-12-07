@@ -1,19 +1,17 @@
 #!/usr/bin/env node
 /**
- * create-meeting.mjs — 零依赖 FT 多 Agent 工作室「圆桌会议」一键建室脚本（Node 18+）。
+ * create-meeting.mjs — 零依赖 FT 多 Agent 工作室「通用圆桌会议」一键建会脚本（Node 18+）。
  *
- * 作用：
- * 1. 在 <target>/SimpleFileBrain/Meetings/ 生成标准圆桌会议纪要 .md：
- *    - 会议议题与已知约束（主持人提出）
- *    - 各参会 Agent 轮流观点区（按发言顺序预留）
- *    - 5Why 深度追问区 + SWOT 横向方案比选区（对齐 5 问题解决方法论.txt）
- *    - 最终决议书与下游独立工单清单（对齐 4 通用工单.txt）
- * 2. 自动维护 SimpleFileBrain/Meetings/INDEX.md 会议总索引（幂等不重名）。
+ * 严格对齐 SimpleFileBrain/6 通用agent会议.md（方案 2：群体会议目录 + 周目录归档）：
+ * 1. 在 <target>/SimpleFileBrain/Human_AI_Sync_Info/meetings/ 生成单文件会议纪要：
+ *    会议_YYYY-MM-DD_<发起人>_<议题>.md（重名自动追加 _<会议ID>）
+ * 2. 内置 5 大核心段（发起人 / 议题 / 发言列表(各带 5Why+SWOT) / 结论列表(每人最优方案) / 发起人最终选定最优解）+ 3 项防呆护栏。
+ * 3. 自动维护 SimpleFileBrain/Human_AI_Sync_Info/meetings/INDEX.md 索引。
  *
  * 用法：
  *   node create-meeting.mjs --target <studio-dir> --topic "<议题>" \
  *                           --participants "WorldWriter,GameDesigner" \
- *                           [--host PM] [--date YYYY-MM-DD] [--mode auto-exec|review-first]
+ *                           [--host PM] [--date YYYY-MM-DD] [--id M-YYYYMMDD-001]
  */
 
 import { existsSync } from 'node:fs';
@@ -28,15 +26,20 @@ function formatLocalDate(d = new Date()) {
   return `${y}-${m}-${day}`;
 }
 
-function sanitizeTopic(raw, maxLen = 40) {
-  let s = String(raw || '未命名议题')
+function formatLocalTime(d = new Date()) {
+  const pad = (x) => String(x).padStart(2, '0');
+  return `${formatLocalDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function sanitizeSegment(raw, maxLen = 40) {
+  let s = String(raw || '未命名')
     .replace(/[\\/:*?"<>|\r\n\t]+/g, '_')
     .replace(/[\[\]【】()（）,，、;；·\s]+/g, '_')
     .replace(/_+/g, '_')
     .replace(/^_+|_+$/g, '');
-  if (!s) s = '未命名议题';
+  if (!s) s = '未命名';
   if (s.length > maxLen) s = s.slice(0, maxLen).replace(/_+$/g, '');
-  return s || '未命名议题';
+  return s || '未命名';
 }
 
 function parseArgs(argv) {
@@ -46,7 +49,7 @@ function parseArgs(argv) {
     participants: [],
     host: 'PM',
     date: formatLocalDate(),
-    mode: 'auto-exec',
+    meetingId: '',
     overwrite: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -60,7 +63,7 @@ function parseArgs(argv) {
         .filter(Boolean);
     } else if (a === '--host' && argv[i + 1]) opts.host = argv[++i].trim();
     else if (a === '--date' && argv[i + 1]) opts.date = argv[++i].trim();
-    else if (a === '--mode' && argv[i + 1]) opts.mode = argv[++i].trim();
+    else if (a === '--id' && argv[i + 1]) opts.meetingId = argv[++i].trim();
     else if (a === '--overwrite') opts.overwrite = true;
   }
   if (!opts.target || !opts.topic || opts.participants.length === 0) {
@@ -73,7 +76,7 @@ function parseArgs(argv) {
 
 async function rebuildIndex(meetingsDir) {
   const entries = (await readdir(meetingsDir, { withFileTypes: true }))
-    .filter((e) => e.isFile() && /^会议-\d{8}-.+\.md$/.test(e.name))
+    .filter((e) => e.isFile() && /^会议_.+\.md$/.test(e.name))
     .sort((a, b) => b.name.localeCompare(a.name));
 
   const rows = [];
@@ -81,21 +84,20 @@ async function rebuildIndex(meetingsDir) {
     const content = await readFile(path.join(meetingsDir, e.name), 'utf8');
     const titleMatch = /^#\s+(.+)$/m.exec(content);
     const statusMatch = /\*\*会议状态\*\*：\s*(.+)$/m.exec(content);
-    const partMatch = /\*\*参会角色\*\*：\s*(.+)$/m.exec(content);
-    const datePart = e.name.slice(3, 11);
-    const dateFormatted = `${datePart.slice(0, 4)}-${datePart.slice(4, 6)}-${datePart.slice(6, 8)}`;
+    const hostMatch = /\*\*发起人\*\*：\s*(.+)$/m.exec(content);
+    const dateMatch = /^会议_(\d{4}-\d{2}-\d{2})_/.exec(e.name);
     rows.push(
-      `| \`${dateFormatted}\` | [${titleMatch ? titleMatch[1].trim() : e.name}](./${e.name}) | ${
-        partMatch ? partMatch[1].trim() : '-'
-      } | ${statusMatch ? statusMatch[1].trim() : '进行中'} |`
+      `| \`${dateMatch ? dateMatch[1] : '-'}\` | [${titleMatch ? titleMatch[1].trim() : e.name}](./${e.name}) | ${
+        hostMatch ? hostMatch[1].trim() : '-'
+      } | ${statusMatch ? statusMatch[1].trim() : '[OPEN]'} |`
     );
   }
 
-  const indexContent = `# 工作室圆桌会议总索引（\`SimpleFileBrain/Meetings/\`）
+  const indexContent = `# 群体圆桌会议热索引（\`Human_AI_Sync_Info/meetings/\`）
 
-> 会议协议详查 [Readme.md](./Readme.md)。所有跨部门脑暴、设计对齐与 5Why/SWOT 决议均沉淀于此目录。
+> 规范详见 [6 通用agent会议.md](../../6%20通用agent会议.md)。每日 0 点后由 \`archive-daily-memory.mjs\` 自动 1:1 幂等归档至 \`MemoryArchive/YYYY/MM/W1~W5/meetings/\`。
 
-| 日期 | 会议主题 | 参会角色 | 状态 |
+| 日期 | 会议主题 | 发起人 | 状态 |
 | --- | --- | --- | --- |
 ${rows.join('\n')}
 `;
@@ -104,78 +106,83 @@ ${rows.join('\n')}
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  const meetingsDir = path.join(opts.target, 'SimpleFileBrain', 'Meetings');
+  const meetingsDir = path.join(opts.target, 'SimpleFileBrain', 'Human_AI_Sync_Info', 'meetings');
   await mkdir(meetingsDir, { recursive: true });
 
   const compactDate = opts.date.replace(/-/g, '');
-  const slug = sanitizeTopic(opts.topic);
-  const fileName = `会议-${compactDate}-${slug}.md`;
-  const filePath = path.join(meetingsDir, fileName);
+  const existingToday = (await readdir(meetingsDir)).filter((n) => n.startsWith(`会议_${opts.date}_`));
+  const meetingId = opts.meetingId || `M-${compactDate}-${String(existingToday.length + 1).padStart(3, '0')}`;
+  const hostSlug = sanitizeSegment(opts.host, 24);
+  const topicSlug = sanitizeSegment(opts.topic, 40);
+
+  let fileName = `会议_${opts.date}_${hostSlug}_${topicSlug}.md`;
+  let filePath = path.join(meetingsDir, fileName);
+
+  if (existsSync(filePath) && !opts.overwrite) {
+    // 检查是否同一会议编号，非同一会议则按重名规则追加会议ID
+    const existingText = await readFile(filePath, 'utf8');
+    if (!existingText.includes(`ft-meeting-id: ${meetingId}`) && opts.meetingId) {
+      fileName = `会议_${opts.date}_${hostSlug}_${topicSlug}_${meetingId}.md`;
+      filePath = path.join(meetingsDir, fileName);
+    }
+  }
 
   if (!existsSync(filePath) || opts.overwrite) {
-    const participantSections = opts.participants
+    const speeches = opts.participants
       .map(
-        (roleId, idx) => `## ${idx + 2}. \`${roleId}\` 观点（第 ${idx + 1} 顺位发言）
-
-> 请 \`${roleId}\` 通读上方议题与前序发言后，在此写下本部门核心观点、硬约束与建议（短句直给，不写空话）。
-
-- **核心观点与边界**：（待 \`${roleId}\` 发言）
-- **对前序观点的回应 / 补充**：（待 \`${roleId}\` 发言）
-- **落地建议**：（待 \`${roleId}\` 发言）`
+        (roleId) => `### 第 1 轮 · \`${roleId}\`
+- **核心观点与边界**：（待 \`${roleId}\` 通读上方议题与前序发言后填写）
+- **丰田 5Why 深度追问**：（针对本次最容易踩坑的核心风险追问 3~5 步）
+- **SWOT 横向分析**：
+  - S（优势）：... | W（不足）：... | O（机会）：... | T（风险）：...`
       )
-      .join('\n\n---\n\n');
+      .join('\n\n');
 
-    const nextSec = opts.participants.length + 2;
-    const md = `# 工作室圆桌会议：${opts.topic}
+    const proposals = opts.participants
+      .map((roleId) => `- **\`${roleId}\` 最佳方案**：（待 \`${roleId}\` 给出 1~3 条最合适的可执行方案）`)
+      .join('\n');
 
-- **会议日期**：\`${opts.date}\`
-- **主持人**：\`${opts.host}\`
-- **参会角色**：\`${opts.host}\` + ${opts.participants.map((r) => `\`${r}\``).join(' + ')}
-- **执行模式**：\`${opts.mode === 'auto-exec' ? '方案 B（达成一致后直转落地详案，再供人类试玩反馈迭代）' : '方案 A（先呈决议待人类拍板）'}\`
-- **会议状态**：\`[OPEN · 讨论中]\`
+    const md = `<!-- ft-meeting-id: ${meetingId} -->
+# 会议：${opts.topic}
 
----
+## 基本信息
+- **会议编号**：\`${meetingId}\`
+- **发起人**：\`${opts.host}\`
+- **参会名单（发言顺序）**：\`${opts.host}\` → ${opts.participants.map((r) => `\`${r}\``).join(' → ')}
+- **会议状态**：\`[OPEN]\`
+- **轮次上限**：\`最多 2 轮\`
 
-## 1. 会议议题、目标与硬约束（主持人 \`${opts.host}\` 提出）
+## 1. 发起人
+\`${opts.host}\`（发起时间：\`${formatLocalTime()}\`）
 
-- **背景与目标**：（主持人填写）
-- **不可违背的硬约束**：（主持人填写）
-- **核心讨论问题（最多 5 条）**：
+## 2. 议题
+- **要解决什么 / 讨论什么**：${opts.topic}
+- **不可违背的硬约束**：（发起人填写）
+- **核心聚焦问题（≤5 条）**：
   1. ...
 
----
+## 3. 发言列表（轮流追加，每人带 5Why + SWOT，严禁篡改他人原文）
 
-${participantSections}
+${speeches}
 
----
+## 4. 结论列表（每人必须给出自己认为最合适的解决方案）
+${proposals}
 
-## ${nextSec}. 5Why 深度追问 & SWOT 综合方案比选（对齐 \`5 问题解决方法论.txt\`）
+## 5. 发起人最终选定最优解（综合 5Why + SWOT 拍板）
+- **综合 5Why / SWOT 对比**：（待全部参会者发言完毕后，由 \`${opts.host}\` 综合比选）
+- **最终拍板最优解**：（待定案）
+- **下游落地映射表（对齐 \`4 通用工单.txt\`）**：
 
-### ${nextSec}.1 丰田 5Why 追问（针对本次最容易踩坑的核心体验风险）
-1. Why 1：...
-2. Why 2：...
-3. Why 3（根因与解法）：...
-
-### ${nextSec}.2 SWOT 横向比选（核心路线二选一或融合）
-| 方案 | 优势 (S) | 劣势 (W) | 机会 (O) | 威胁 (T) |
-| --- | --- | --- | --- | --- |
-| 方案 A | ... | ... | ... | ... |
-| 方案 B | ... | ... | ... | ... |
-
----
-
-## ${nextSec + 1}. 会议最终决议与落地工单（主持人 / \`PM_Ops\` 收口）
-
-- **最终综合决议**：（待全部参会角色发言完毕后收敛定案）
-- **下游落地独立工单**：（对齐 \`4 通用工单.txt\`，列出 \`ticket_file\` 路径）
-- **留待人类试玩反馈的迭代观察点**：（列 2~3 个明早试玩最值得关注的手感/节奏点）
+| 下游独立工单 \`ticket_file\` | 负责人 | 人类试玩观察点 |
+| --- | --- | --- |
+| （待填写） | - | - |
 `;
     await writeFile(filePath, md, 'utf8');
   }
 
   await rebuildIndex(meetingsDir);
   process.stdout.write(
-    `${JSON.stringify({ ok: true, fileName, filePath, participants: opts.participants }, null, 2)}\n`
+    `${JSON.stringify({ ok: true, meetingId, fileName, filePath, participants: opts.participants }, null, 2)}\n`
   );
 }
 

@@ -8,7 +8,7 @@
  *       └── MM/                        # 月（01~12，按需创建）
  *           └── W1~W5/                 # 周（4-5 个周目录，ceil(日/7)）
  *               ├── MANIFEST.md        # 本周归档索引（脚本自动维护）
- *               ├── agents/            # 精细记忆：逐个 Agent 目录（每人每周最多 7 个日 md）
+ *               ├── agents/            # 精细记忆：逐个 Agent 目录（日记忆 + 独立工单）
  *               │   ├── PM/
  *               │   │   ├── PM_YYYY-MM-DD.md
  *               │   │   └── PM_夜班决策_YYYY-MM-DD.md
@@ -16,6 +16,7 @@
  *               │   │   └── ArtDirector_YYYY-MM-DD.md
  *               │   ├── AssetDev/
  *               │   └── _Shared/       # 全局共享文档（_Shared_board_YYYY-MM-DD.md 等）
+ *               ├── meetings/          # 群体圆桌会议单文件（1:1 归档自 Human_AI_Sync_Info/meetings/）
  *               └── weekly_summary/    # 周记忆摘要目录（如 <AgentId>_YYYY-MM_W1.md + _StudioSummary_YYYY-MM_W1.md）
  *
  * 两大核心去重保障（支持任意重复执行，0 副作用）：
@@ -405,7 +406,7 @@ async function updateWeekManifest(
   const sectionMarkerStart = `<!-- DAY:${dateString}:START -->`;
   const sectionMarkerEnd = `<!-- DAY:${dateString}:END -->`;
 
-  // 合并当日已在磁盘上的全部归档条目，确保重复补跑新增角色时清单不丢失同日先前条目
+  // 合并当日已在磁盘上的全部归档条目（含 agents/ 与 meetings/），确保清单完整
   const agentsRoot = path.join(weekDirectory, 'agents');
   const todayItems = [];
   if (existsSync(agentsRoot)) {
@@ -425,6 +426,22 @@ async function updateWeekManifest(
           sha12: computeSha256(buf).slice(0, 12),
         });
       }
+    }
+  }
+  const meetingsRoot = path.join(weekDirectory, 'meetings');
+  if (existsSync(meetingsRoot)) {
+    const mFiles = await readdir(meetingsRoot, { withFileTypes: true });
+    for (const f of mFiles) {
+      if (!f.isFile() || !f.name.endsWith('.md') || f.name === 'INDEX.md') continue;
+      const dm = /(\d{4}-\d{2}-\d{2})/.exec(f.name);
+      if (!dm || dm[1] !== dateString) continue;
+      const abs = path.join(meetingsRoot, f.name);
+      const buf = await readFile(abs);
+      todayItems.push({
+        rel: `meetings/${f.name}`,
+        bytes: buf.length,
+        sha12: computeSha256(buf).slice(0, 12),
+      });
     }
   }
   todayItems.sort((a, b) => a.rel.localeCompare(b.rel));
@@ -813,6 +830,44 @@ async function archiveCompletedTickets(brainDirectory, archiveRootDirectory, con
   return { writtenTickets, skippedExistingTickets, touchedWeeks };
 }
 
+async function archiveGroupMeetings(brainDirectory, archiveRootDirectory, config) {
+  const srcDir = path.join(brainDirectory, 'Human_AI_Sync_Info', 'meetings');
+  if (!existsSync(srcDir)) {
+    return { writtenMeetings: [], skippedExistingMeetings: 0, touchedWeeks: new Set() };
+  }
+  const entries = await readdir(srcDir, { withFileTypes: true });
+  const writtenMeetings = [];
+  let skippedExistingMeetings = 0;
+  const touchedWeeks = new Set();
+
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith('.md') || entry.name === 'INDEX.md' || entry.name === 'Readme.md') {
+      continue;
+    }
+    const dm = /(\d{4}-\d{2}-\d{2})/.exec(entry.name);
+    const meetingDate = dm ? dm[1] : config.dateString;
+    const { year, month, weekFolder } = parseDateParts(meetingDate);
+    const weekDir = path.join(archiveRootDirectory, year, month, weekFolder);
+    const destDir = path.join(weekDir, 'meetings');
+    const destPath = path.join(destDir, entry.name);
+
+    if (existsSync(destPath) && !config.overwriteExisting) {
+      skippedExistingMeetings += 1;
+      continue;
+    }
+    const buf = await readFile(path.join(srcDir, entry.name));
+    if (!config.dryRun) {
+      await mkdir(destDir, { recursive: true });
+      await ensureWeeklySummaryDirectory(weekDir, year, month, weekFolder);
+      await writeFile(destPath, buf);
+    }
+    writtenMeetings.push(`${year}/${month}/${weekFolder}/meetings/${entry.name}`);
+    touchedWeeks.add(`${year}|${month}|${weekFolder}|${meetingDate}`);
+  }
+
+  return { writtenMeetings, skippedExistingMeetings, touchedWeeks };
+}
+
 async function runDailyArchive() {
   const config = parseArguments(process.argv.slice(2));
   const brainDirectory = path.join(config.targetDirectory, 'SimpleFileBrain');
@@ -881,6 +936,7 @@ async function runDailyArchive() {
   if (config.archiveTickets) {
     ticketResult = await archiveCompletedTickets(brainDirectory, archiveRootDirectory, config);
   }
+  const meetingResult = await archiveGroupMeetings(brainDirectory, archiveRootDirectory, config);
 
   if (!config.dryRun) {
     if (filesToWrite.length > 0) {
@@ -897,7 +953,8 @@ async function runDailyArchive() {
         config.fullSnapshot
       );
     }
-    for (const token of ticketResult.touchedWeeks) {
+    const extraWeeks = new Set([...ticketResult.touchedWeeks, ...meetingResult.touchedWeeks]);
+    for (const token of extraWeeks) {
       const [ty, tm, tw, td] = token.split('|');
       const twDir = path.join(archiveRootDirectory, ty, tm, tw);
       await updateWeekManifest(
@@ -906,8 +963,8 @@ async function runDailyArchive() {
         tm,
         tw,
         td,
-        ticketResult.writtenTickets,
-        ticketResult.skippedExistingTickets,
+        [...ticketResult.writtenTickets, ...meetingResult.writtenMeetings],
+        ticketResult.skippedExistingTickets + meetingResult.skippedExistingMeetings,
         0,
         latestArchiveDate,
         config.fullSnapshot
@@ -918,6 +975,7 @@ async function runDailyArchive() {
   const totalWritten =
     filesToWrite.length +
     ticketResult.writtenTickets.length +
+    meetingResult.writtenMeetings.length +
     (tempMaterializeRes ? tempMaterializeRes.materializedCount : 0);
   process.stdout.write(
     `${JSON.stringify(
@@ -926,6 +984,7 @@ async function runDailyArchive() {
           totalWritten === 0
             ? skippedExisting.length +
               ticketResult.skippedExistingTickets +
+              meetingResult.skippedExistingMeetings +
               (tempMaterializeRes ? tempMaterializeRes.skippedExistingCount : 0) >
               0
               ? 'skipped-already-archived'
@@ -943,7 +1002,10 @@ async function runDailyArchive() {
         tempSkippedTicketsCount: tempMaterializeRes ? tempMaterializeRes.skippedExistingCount : 0,
         writtenTicketsCount: ticketResult.writtenTickets.length,
         skippedExistingTicketsCount: ticketResult.skippedExistingTickets,
+        writtenMeetingsCount: meetingResult.writtenMeetings.length,
+        skippedExistingMeetingsCount: meetingResult.skippedExistingMeetings,
         writtenFiles: filesToWrite.map((file) => file.relPath),
+        writtenMeetings: meetingResult.writtenMeetings,
         tempMaterializedSample: tempMaterializeRes ? tempMaterializeRes.materializedSample : [],
         writtenTicketsSample: ticketResult.writtenTickets.slice(0, 12),
       },
