@@ -153,9 +153,12 @@ async function main() {
 
   await ensureFile(
     path.join(brainDir, '.gitignore'),
-    `# 严禁商业资产、临时产物与软删除目录入仓
+    `# 严禁商业资产、临时产物、运行态调度文件与软删除目录入仓
 .trash/
 tmp/
+*.tmp
+Agent_Inbox/auto-driver-state.json
+Agent_Inbox/auto-driver-command.json
 *.glb
 *.fbx
 *.unitypackage
@@ -181,8 +184,8 @@ tmp/
 
 ## 核心协作纪律
 1. **项目代码与大脑一体（零额外仓）**：本目录直接作为项目仓库组成部分随项目版本同仓提交，客户端打包（\`dist-web/\`）自动排除本目录；如需私有化，直接将本项目仓库设为 Private 即可；严禁在本目录内再建嵌套 \`.git\`！
-2. **中台单口网关（防撕裂铁律）**：本项目 5 席内部工单/会议/工作列表一律留在 \`${brainRel}/\` 内自驱闭环；**项目 Agent 严禁直接联系中台 4 席（WorldWriter / FTEngineMaster / AssetDev / ToolsDev）**，所有跨项目共性需求统一交由本项目 **\`PM_Ops_${opts.project}\`** 向中台 **\`../../SimpleFileBrain/Agent_Inbox/inbox-PM_Ops.md\`** 提报分单！
-3. **三件套规范继承**：严格遵循中台 \`4 通用工单.txt\`、\`6 通用agent会议.md\` 与 \`7 通用工作列表.md\`，每日 0 点由联邦归档脚本幂等归档至 \`MemoryArchive/YYYY/MM/W1~W5/\`。
+2. **中台单口网关与结项向上回传（防撕裂防失联铁律）**：本项目 5 席内部工单/会议/工作列表一律留在 \`${brainRel}/\` 内自驱闭环；**项目 Agent 严禁直接联系中台 4 席（WorldWriter / FTEngineMaster / AssetDev / ToolsDev）**，所有跨项目共性需求统一交由本项目 **\`PM_Ops_${opts.project}\`** 向中台 **\`../../SimpleFileBrain/Agent_Inbox/inbox-PM_Ops.md\`** 提报分单；每轮里程碑结项（\`GOAL_SATISFIED\`）前，\`PM_Ops_${opts.project}\` **必须**向中台 \`inbox-PM_Ops.md\` 投递结项战报（版本号、commit、QA 结果及待转中台需求清单），并由调度器自动回调兜底。
+3. **工单全生命周期与三件套继承**：严格遵循中台 \`4 通用工单.txt\`、\`ProjectManager/通用工单全生命周期流转规范.md\`（派单通知 → 开工/受阻标 \`BLOCKED\` → 完工自评转 \`REVIEWING\` → 发起人独立验收/打分 SWOT/合格 \`≥80\` 置 \`DONE\` 或不合格退回 \`DISPATCHED\`，连驳 \`≥2\` 次熔断升级）、\`6 通用agent会议.md\` 与 \`7 通用工作列表.md\`，每日 0 点由联邦归档脚本幂等归档至 \`MemoryArchive/YYYY/MM/W1~W5/\`。
 `,
     opts,
     summary
@@ -205,8 +208,8 @@ tmp/
 ${roleRows}
 
 ## 跨层路由规则
-- **项目内部**：工单单文件存 \`${brainRel}/Human_AI_Sync_Info/agents/<RoleId>/\`，收件箱仅写 7 行引用；由 \`PM_Ops_${opts.project}\` 验收评分、调度 \`QA_${opts.project}\` 与本项目单口 Git 提推。
-- **求助中台**：任何需要引擎/资产/世界观/工具支持的诉求，先报 \`PM_Ops_${opts.project}\`，由其汇总投递至 \`../../../SimpleFileBrain/Agent_Inbox/inbox-PM_Ops.md\`，中台 \`PM_Ops\` 统一排优分单后回传。
+- **项目内部**：工单单文件存 \`${brainRel}/Human_AI_Sync_Info/agents/<RoleId>/\`，收件箱仅写 7 行引用；严格执行「派单 → 完工自评（\`REVIEWING\`）→ 发起人验收评分/SWOT（\`≥80\` 置 \`DONE\`，不达标退回 \`DISPATCHED\`，连驳 \`≥2\` 次升级熔断）」；由 \`PM_Ops_${opts.project}\` 统筹验收、调度 \`QA_${opts.project}\` 与本项目单口 Git 提推。
+- **求助中台与结项回传**：任何需要引擎/资产/世界观/工具支持的诉求，先报 \`PM_Ops_${opts.project}\`，由其汇总投递至 \`../../../SimpleFileBrain/Agent_Inbox/inbox-PM_Ops.md\`；每轮里程碑 \`GOAL_SATISFIED\` 结项前，\`PM_Ops_${opts.project}\` 必须向中台 \`inbox-PM_Ops.md\` 投递结项战报与中台需求清单。
 `,
     opts,
     summary
