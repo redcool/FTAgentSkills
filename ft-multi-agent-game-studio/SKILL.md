@@ -162,8 +162,8 @@ node ./scripts/create-meeting.mjs --target <new_studio_dir> --host PM --topic "<
 # Create a serial self-driving Worklist .md (7 通用工作列表.md -> one item per review cycle)
 node ./scripts/create-worklist.mjs --target <new_studio_dir> --to FTEngineMaster --title "<WorklistTitle>" --items "W1:Task1,W2:Task2"
 
-# Initialize a MoE federated per-project brain (SimpleFileBrain_<ProjectName> with local Git repo & 5-role pod)
-node ./scripts/create-project-brain.mjs --target <new_studio_dir> --project <ProjectName> --label "<DisplayName>" --init-git
+# Initialize a MoE embedded per-project brain (<ProjectName>/SimpleFileBrain/ with 5-role pod, zero extra repos)
+node ./scripts/create-project-brain.mjs --target <new_studio_dir> --project <ProjectName> --label "<DisplayName>"
 
 # Batch-spawn the 5-role project pod sessions (PM_Ops / Designer / Art / Dev / QA)
 node ./scripts/spawn-studio-sessions.mjs --target <new_studio_dir> --project <ProjectName> --dry-run

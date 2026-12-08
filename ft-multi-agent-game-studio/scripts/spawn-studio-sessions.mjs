@@ -72,11 +72,16 @@ function parseArguments(argv) {
 }
 
 /**
- * 从 SimpleFileBrain[_<ProjectName>]/Agent_Inbox/README.md 的角色映射表解析全员清单。
+ * 从 SimpleFileBrain/Agent_Inbox/README.md 或 <ProjectName>/SimpleFileBrain/Agent_Inbox/README.md 的角色映射表解析全员清单。
  */
 async function loadRolesFromInboxReadme(targetDirectory, projectName = '') {
-  const brainDirName = projectName ? `SimpleFileBrain_${projectName}` : 'SimpleFileBrain';
-  const readmePath = path.join(targetDirectory, brainDirName, 'Agent_Inbox', 'README.md');
+  const candidates = projectName
+    ? [
+        path.join(targetDirectory, projectName, 'SimpleFileBrain', 'Agent_Inbox', 'README.md'),
+        path.join(targetDirectory, `SimpleFileBrain_${projectName}`, 'Agent_Inbox', 'README.md'),
+      ]
+    : [path.join(targetDirectory, 'SimpleFileBrain', 'Agent_Inbox', 'README.md')];
+  const readmePath = candidates.find((p) => existsSync(p)) || candidates[0];
   if (!existsSync(readmePath)) {
     throw new Error(`未找到角色总线协议文件：${readmePath}`);
   }
@@ -114,8 +119,8 @@ async function loadRolesFromInboxReadme(targetDirectory, projectName = '') {
 
 function buildRoleOnboardingPrompt(role, projectName = '') {
   if (projectName) {
-    const brainName = `SimpleFileBrain_${projectName}`;
-    return `你好！你是子项目「${projectName}」专职「${role.label}」（角色 ID：${role.id}）。请先阅读中台 SimpleFileBrain/docsRules/（Agent工作纪律.md 含第17条 .bat CRLF 与第18条中台PM单口网关）及本项目专属大脑 ${brainName}/Readme.md、${brainName}/Agent_Inbox/board.md 与 ${brainName}/Human_AI_Sync_Info/${role.syncFile}，然后检查并执行 ${brainName}/Agent_Inbox/${role.inboxFile} 中的 [DISPATCHED] 工单。严禁直接给中台 4 席发工单——任何需要引擎/资产/世界观/工具支持的跨层需求，统一提报本项目 PM_Ops_${projectName} 转中台 SimpleFileBrain/Agent_Inbox/inbox-PM_Ops.md 排优分单。`;
+    const brainRel = `${projectName}/SimpleFileBrain`;
+    return `你好！你是子项目「${projectName}」专职「${role.label}」（角色 ID：${role.id}）。请先阅读中台 SimpleFileBrain/docsRules/（Agent工作纪律.md 含第17条 .bat CRLF 与第18条中台PM单口网关）及本项目内嵌大脑 ${brainRel}/Readme.md、${brainRel}/Agent_Inbox/board.md 与 ${brainRel}/Human_AI_Sync_Info/${role.syncFile}，然后检查并执行 ${brainRel}/Agent_Inbox/${role.inboxFile} 中的 [DISPATCHED] 工单。严禁直接给中台 4 席发工单——任何需要引擎/资产/世界观/工具支持的跨层需求，统一提报本项目 PM_Ops_${projectName} 转中台 SimpleFileBrain/Agent_Inbox/inbox-PM_Ops.md 排优分单。`;
   }
   const baseHeader = `你好！你是本工作室专职「${role.label}」（角色 ID：${role.id}）。`;
   const commonRead = `请先按顺序阅读 SimpleFileBrain/Readme.txt、SimpleFileBrain/docsRules/（Agent工作纪律.md 与 Agent代码工程纪律.md）、SimpleFileBrain/Agent_Inbox/board.md 与 SimpleFileBrain/Human_AI_Sync_Info/${role.syncFile} 中的必读清单，然后检查并执行 SimpleFileBrain/Agent_Inbox/${role.inboxFile} 中的 [DISPATCHED] 工单。`;
