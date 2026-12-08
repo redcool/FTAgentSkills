@@ -2,19 +2,23 @@
 /**
  * bootstrap-studio.mjs — 零依赖 FT 多 Agent 游戏工作室一键脚手架生成器（Node 18+）。
  *
- * 生成目录结构：
+ * 生成目录结构（决策 #25 / #26 单根目录 + MoE 项目内嵌大脑）：
  *   <target>/
- *     SimpleFileBrain/     # 含 Readme.txt、docsRules/ 全部纪律、Agent_Inbox/、Human_AI_Sync_Info/、各部门目录
- *     FTEngine/            # 引用 https://github.com/redcool/FTEngine.git（默认克隆，支持 --skip-clone）
- *     FTCommonTools/       # 引用 https://github.com/redcool/FTCommonTools.git（默认克隆，支持 --skip-clone）
- *     SharedAssets/        # 本地共享资产池（永不初始化 Git 仓，防商业资产误提）
- *     opengame/            # 引用 https://github.com/nexu-io/opengame.git（包体较大，默认不下载；传 --with-opengame 确认后下载）
- *     <GameA>/ ...         # 可选游戏项目仓库（经 --games GameA,GameB 指定）
+ *     SimpleFileBrain/            # 中台共享大脑（MoE 6 席：PM/PM_Ops/WorldWriter/FTEngineMaster/AssetDev/ToolsDev）
+ *     dsh-remote/                 # 单根目录远程总控与 AG Web 网关（由 setup-dsh-and-remote.mjs 装配）
+ *     FTEngine/                   # https://github.com/redcool/FTEngine.git（默认克隆，支持 --skip-clone）
+ *     FTCommonTools/              # https://github.com/redcool/FTCommonTools.git（默认克隆，支持 --skip-clone）
+ *     SharedAssets/               # 本地共享资产池（永不初始化 Git 仓，防商业资产误提）
+ *     Forma/                      # （可选 --with-forma，浅克隆，GPL-3.0 仅离线使用）
+ *     opengame/                   # （可选 --with-opengame，包体较大默认不下载）
+ *     <GameA>/
+ *       SimpleFileBrain/          # 项目内嵌大脑（5 席：PM_Ops/Designer/Art/Dev/QA，严禁嵌套 .git）
  *
  * 用法：
  *   node bootstrap-studio.mjs --target <dir> [--studio FTStudio] [--games GameA,GameB]
- *                             [--with-opengame] [--with-world-writer] [--with-game-designer]
- *                             [--with-art-director] [--with-qa] [--skip-clone] [--init-git] [--dry-run]
+ *                             [--with-forma] [--with-opengame] [--with-world-writer]
+ *                             [--with-game-designer] [--with-art-director] [--with-qa]
+ *                             [--skip-clone] [--init-git] [--dry-run]
  */
 
 import { execFileSync } from 'node:child_process';
@@ -78,8 +82,9 @@ function parseArguments(argv) {
     targetDirectory: '',
     studioName: 'FTStudio',
     games: [],
+    withForma: false,
     withOpengame: false,
-    withWorldWriter: false,
+    withWorldWriter: true,
     withGameDesigner: false,
     withArtDirector: false,
     withQa: false,
@@ -102,6 +107,8 @@ function parseArguments(argv) {
         .map((entry) => entry.trim())
         .filter((entry) => entry.length > 0 && entry.toLowerCase() !== 'none');
       index += 1;
+    } else if (token === '--with-forma') {
+      parsed.withForma = true;
     } else if (token === '--with-opengame') {
       parsed.withOpengame = true;
     } else if (token === '--with-world-writer') {
@@ -148,13 +155,28 @@ async function copyTemplateFileSafe(relativeTemplatePath, destinationPath, dryRu
 }
 
 function buildRoleList(games, withWorldWriter, withGameDesigner, withQa, withArtDirector) {
+  // MoE 联邦中台默认 6 席：PM + PM_Ops（跨层单口网关）+ WorldWriter + FTEngineMaster + AssetDev + ToolsDev
   const coreRoles = [
     {
       id: 'PM',
-      label: '项目经理',
-      category: '管理中枢',
+      label: '项目经理（总控）',
+      category: '顶层规划与方向拍板',
       repo: 'SimpleFileBrain/ProjectManager',
       syncFile: 'Agent同步状态-项目经理.md',
+    },
+    {
+      id: 'PM_Ops',
+      label: '中台执行PM',
+      category: '中台单口跨层网关 / 验收评分 / 单口提推',
+      repo: 'SimpleFileBrain/Agent_Inbox',
+      syncFile: 'Agent同步状态-执行PM.md',
+    },
+    {
+      id: 'WorldWriter',
+      label: '世界观与小说主笔',
+      category: 'IP 世界观与小说部',
+      repo: 'SimpleFileBrain/WorldLore',
+      syncFile: 'Agent同步状态-世界观主笔.md',
     },
     {
       id: 'FTEngineMaster',
@@ -173,22 +195,13 @@ function buildRoleList(games, withWorldWriter, withGameDesigner, withQa, withArt
     {
       id: 'ToolsDev',
       label: '工具开发',
-      category: '工程基建与跨端壳部',
-      repo: '远程网关 / 跨端壳模板',
+      category: '工程基建 / dsh-remote / 跨端壳部',
+      repo: 'dsh-remote + FTCommonTools(门禁与打包壳)',
       syncFile: 'Agent同步状态-工具开发.md',
     },
   ];
 
-  if (withWorldWriter) {
-    coreRoles.push({
-      id: 'WorldWriter',
-      label: '世界观与小说主笔',
-      category: 'IP 世界观与小说部',
-      repo: 'SimpleFileBrain/WorldLore',
-      syncFile: 'Agent同步状态-世界观主笔.md',
-    });
-  }
-
+  // 兼容旧参数：若显式传 --with-game-designer / --with-art-director / --with-qa 则追加中台共享席位
   if (withGameDesigner) {
     coreRoles.push({
       id: 'GameDesigner',
@@ -219,15 +232,10 @@ function buildRoleList(games, withWorldWriter, withGameDesigner, withQa, withArt
     });
   }
 
-  const gameRoles = games.map((gameId) => ({
-    id: gameId,
-    label: gameId,
-    category: '游戏产品组（全栈闭环）',
-    repo: gameId,
-    syncFile: `Agent同步状态-${gameId}.md`,
-  }));
-
-  return [...coreRoles, ...gameRoles];
+  // 兼顾 MoE 项目内嵌大脑：各游戏项目自有 5 席落盘在 <Game>/SimpleFileBrain/，中台不再重复膨胀大量子项目平铺席位
+  void games;
+  void withWorldWriter;
+  return coreRoles;
 }
 
 function buildGitignore() {
@@ -270,8 +278,13 @@ function buildHumanSharedInfoTxt(studioName) {
 function buildHumanArchitectureTxt(studioName, games, withWorldWriter, withGameDesigner, withQa) {
   const gameSection =
     games.length > 0
-      ? games.map((gameId) => `## ${gameId}\n    有: ${gameId}(主agent)`).join('\n')
-      : '## （待新建游戏项目时补充）';
+      ? games
+          .map(
+            (gameId) =>
+              `## ${gameId}\n    内嵌项目大脑: ${gameId}/SimpleFileBrain/（5 席标准编组：PM_Ops_${gameId} / Designer_${gameId} / Art_${gameId} / Dev_${gameId} / QA_${gameId}；严禁嵌套 .git，仅 PM_Ops_${gameId} 对接中台 PM_Ops）`
+          )
+          .join('\n')
+      : '## （待新建游戏项目时通过 create-project-brain.mjs 补充 <Game>/SimpleFileBrain/）';
 
   const extraLines = [
     withWorldWriter ? '\n    WorldLore：世界观与小说正典目录（WorldWriter 维护）' : '',
@@ -279,35 +292,43 @@ function buildHumanArchitectureTxt(studioName, games, withWorldWriter, withGameD
     withQa ? '\n    QA：独立测试报告、刁钻用例与发行检查表目录（QA 维护）' : '',
   ].join('');
 
-  return `# ${studioName} 工作室工程目录架构（人类大纲锚点）
+  return `# ${studioName} 工作室工程目录架构（单根目录 + MoE 项目内嵌大脑）
 
-# 主工作目录:
-    以当前工作室根目录为基准，各类文档与脚本均使用相对路径，便于整体迁移。
+# 主工作目录（全工作室唯一根目录 <studio_root>）:
+    所有核心仓、中台大脑、dsh-remote 与子项目均收敛于同一根目录，全部文档与脚本使用相对路径，便于整体迁移。
+
+# 远程总控与 AG Web 网关
+dsh-remote
+    ${STUDIO_GITHUB_REPOSITORIES.dshRemote.url}
+    单根目录部署于 ./dsh-remote/（由 setup-dsh-and-remote.mjs 自动装配与合并 config.json，提供 /ag 与 /hub）
 
 # 引擎与基础模块相关
 FTCommonTools
     ${STUDIO_GITHUB_REPOSITORIES.FTCommonTools.url}
-    L1/L2 独立零耦合基础模块与离线构建工具链
+    L1/L2 独立零耦合基础模块、打包排除 SimpleFileBrain/ 与 5 仓门禁工具链
 
 FTEngine
     ${STUDIO_GITHUB_REPOSITORIES.FTEngine.url}
     L3 宽基 Three.js（WebGL2 / WebGPU）组件化引擎构件库
 
-opengame（可选，包体较大，默认不自动下载，按需手动 pull）
+Forma（可选 --with-forma，GPL-3.0 仅限 AssetDev 离线生成 .glb，严禁进入运行期）
+    ${STUDIO_GITHUB_REPOSITORIES.Forma.url}
+
+opengame（可选，包体较大，默认不自动下载，按需传 --with-opengame 或手动 pull）
     ${STUDIO_GITHUB_REPOSITORIES.opengame.url}
 
-SharedAssets（本地共享资产池，不建公开 Git 仓）
+SharedAssets（本地共享资产池，永不建 Git 仓）
     AssetDev 唯一写入，游戏项目只读挂载
 
-# 群体记忆
+# 中台群体记忆（MoE 6 席：PM / PM_Ops / WorldWriter / FTEngineMaster / AssetDev / ToolsDev）
 SimpleFileBrain
-    人机共享记忆中心（人类 *.txt，Agent *.md）
+    人机共享中台记忆中心（人类 *.txt，Agent *.md）
     docsRules：全员工作与代码工程纪律
-    Agent_Inbox：跨 Agent 文件工单总线与全局看板
-    Human_AI_Sync_Info：各角色同步状态档案
-    ProjectManager / EngineDev / AssetDev：部门专题文档${extraLines}
+    Agent_Inbox：中台工单总线与全局看板（PM_Ops 为跨层唯一收发网关）
+    Human_AI_Sync_Info：中台各角色同步状态档案
+    ProjectManager / EngineDev / AssetDev / WorldLore：中台专题文档${extraLines}
 
-# 游戏项目信息
+# 游戏项目信息（内嵌 <Game>/SimpleFileBrain/）
 ${gameSection}
 `;
 }
@@ -322,8 +343,8 @@ function buildCommonResourcesMarkdown() {
 | \`FTEngine\` | ${STUDIO_GITHUB_REPOSITORIES.FTEngine.url} | L3 宽基 Three.js 组件化引擎构件库 | 默认克隆 |
 | \`FTCommonTools\` | ${STUDIO_GITHUB_REPOSITORIES.FTCommonTools.url} | L1/L2 零耦合模块与离线资产管线 | 默认克隆 |
 | \`FTAgentSkills\` | ${STUDIO_GITHUB_REPOSITORIES.FTAgentSkills.url} | 工作室流程与专项 Agent 技能包集合 | 按需克隆 |
-| \`dsh-remote\` | ${STUDIO_GITHUB_REPOSITORIES.dshRemote.url} | 远程管理网关（\`/hub\` \`/ag\` 工单总线与自治驱动器） | 按需克隆（推荐独立目录部署） |
-| \`Forma\` | ${STUDIO_GITHUB_REPOSITORIES.Forma.url} | Rust 无头硬表面建模（⚠️ \`GPL-3.0\`，**仅限 \`AssetDev\` 离线产出 \`.glb\`，严禁入运行期**） | 按需浅克隆（\`--depth 1\`） |
+| \`dsh-remote\` | ${STUDIO_GITHUB_REPOSITORIES.dshRemote.url} | 远程管理网关（\`/hub\` \`/ag\` 工单总线、项目内嵌大脑扫描与自治驱动器） | 单根目录 \`./dsh-remote/\`（由 \`setup-dsh-and-remote.mjs\` 自动装配） |
+| \`Forma\` | ${STUDIO_GITHUB_REPOSITORIES.Forma.url} | Rust 无头硬表面建模（⚠️ \`GPL-3.0\`，**仅限 \`AssetDev\` 离线产出 \`.glb\`，严禁入运行期**） | 按需浅克隆（传 \`--with-forma\` 或 \`git clone --depth 1\`） |
 | \`opengame\` | ${STUDIO_GITHUB_REPOSITORIES.opengame.url} | OpenGame 游戏模板与试玩基座（包体较大） | **默认不下载**，确认后传 \`--with-opengame\` 或手动 \`git clone ${STUDIO_GITHUB_REPOSITORIES.opengame.url} opengame\` |
 | \`docsRules\` 上游 | ${STUDIO_GITHUB_REPOSITORIES.SimpleMCPServerDocs.url} | 全员工程与工作纪律上游参考（已随本技能内置模板拷贝） | 参考来源 |
 
@@ -411,7 +432,7 @@ ${rows}
 `;
 }
 
-function cloneRepositorySafe(repoSpec, destinationPath, dryRun, summary) {
+function cloneRepositorySafe(repoSpec, destinationPath, dryRun, summary, extraCloneArgs = []) {
   if (dryRun) {
     summary.gitClones.push({ name: repoSpec.directoryName, url: repoSpec.url, status: 'planned-clone' });
     return true;
@@ -421,7 +442,7 @@ function cloneRepositorySafe(repoSpec, destinationPath, dryRun, summary) {
     return true;
   }
   try {
-    execFileSync('git', ['clone', repoSpec.url, destinationPath], { stdio: 'inherit' });
+    execFileSync('git', ['clone', ...extraCloneArgs, repoSpec.url, destinationPath], { stdio: 'inherit' });
     summary.gitClones.push({ name: repoSpec.directoryName, url: repoSpec.url, status: 'cloned' });
     return true;
   } catch (error) {
@@ -489,6 +510,16 @@ async function runBootstrap() {
     config.dryRun,
     summary
   );
+  for (const extraTpl of ['6 通用agent会议.md', '7 通用工作列表.md']) {
+    if (existsSync(path.join(templateBrainDirectory, extraTpl))) {
+      await copyTemplateFileSafe(
+        extraTpl,
+        path.join(root, 'SimpleFileBrain', extraTpl),
+        config.dryRun,
+        summary
+      );
+    }
+  }
 
   await writeSafeFile(
     path.join(root, 'SimpleFileBrain', '人机共享.txt'),
@@ -652,7 +683,22 @@ async function runBootstrap() {
     }
   }
 
-  // 5. opengame：包体较大，默认不下载，仅在用户显式传入 --with-opengame 时克隆
+  // 5. 可选 Forma（GPL-3.0 仅离线使用）与 opengame（包体较大默认不下载）
+  const formaSpec = STUDIO_GITHUB_REPOSITORIES.Forma;
+  const formaPath = path.join(root, formaSpec.directoryName);
+  if (config.withForma) {
+    if (!config.skipClone) {
+      cloneRepositorySafe(formaSpec, formaPath, config.dryRun, summary, ['--depth', '1']);
+    } else {
+      summary.gitClones.push({
+        name: formaSpec.directoryName,
+        url: formaSpec.url,
+        status: 'skipped-by-flag',
+        licenseWarning: 'GPL-3.0：仅限 AssetDev 离线生成 .glb，严禁嵌入游戏或引擎运行期',
+      });
+    }
+  }
+
   const opengameSpec = STUDIO_GITHUB_REPOSITORIES.opengame;
   const opengamePath = path.join(root, opengameSpec.directoryName);
   if (config.withOpengame && !config.skipClone) {
@@ -666,16 +712,28 @@ async function runBootstrap() {
     });
   }
 
-  // 6. 可选初始化各游戏项目仓库目录
+  // 6. 可选初始化各游戏项目仓库目录，并自动生成 MoE 项目内嵌大脑 <Game>/SimpleFileBrain/（5 席，严禁嵌套 .git）
+  const embeddedBrains = [];
+  const createBrainScript = path.join(scriptDirectory, 'create-project-brain.mjs');
   for (const gameId of config.games) {
     const gameDirectory = path.join(root, gameId);
     await writeSafeFile(
       path.join(gameDirectory, 'README.md'),
-      `# ${gameId}\n\nL4 独立游戏项目仓库。只读复用 \`../FTCommonTools\`、\`../FTEngine\` 与 \`../SharedAssets\`，并在缺失本地商业资产时保持程序化回退。\n`,
+      `# ${gameId}\n\nL4 独立游戏项目仓库（内嵌大脑 \`${gameId}/SimpleFileBrain/\`）。只读复用 \`../FTCommonTools\`、\`../FTEngine\` 与 \`../SharedAssets\`，并在缺失本地商业资产时保持程序化回退。\n`,
       config.dryRun,
       summary
     );
     await writeSafeFile(path.join(gameDirectory, '.gitignore'), buildGitignore(), config.dryRun, summary);
+    if (existsSync(createBrainScript)) {
+      const brainArgs = [createBrainScript, '--target', root, '--project', gameId, '--label', gameId];
+      if (config.dryRun) brainArgs.push('--dry-run');
+      const brainOut = execFileSync(process.execPath, brainArgs, { encoding: 'utf8' });
+      try {
+        embeddedBrains.push(JSON.parse(brainOut));
+      } catch {
+        embeddedBrains.push({ project: gameId, brainRel: `${gameId}/SimpleFileBrain`, ok: true });
+      }
+    }
     if (!config.dryRun) {
       await mkdir(path.join(gameDirectory, 'tmp'), { recursive: true });
       if (config.initGit) {
@@ -690,11 +748,20 @@ async function runBootstrap() {
         studio: config.studioName,
         targetDirectory: root,
         dryRun: config.dryRun,
+        withForma: config.withForma,
+        withOpengame: config.withOpengame,
         withWorldWriter: config.withWorldWriter,
         withGameDesigner: config.withGameDesigner,
         withArtDirector: config.withArtDirector,
         withQa: config.withQa,
+        coreRoles: roles.map((r) => r.id),
         roleCount: roles.length,
+        embeddedBrains: embeddedBrains.map((b) => ({
+          project: b.project,
+          brainRel: b.brainRel,
+          roles: b.roles || [],
+          nestedGitForbidden: true,
+        })),
         createdCount: summary.created.length,
         skippedCount: summary.skipped.length,
         plannedCount: summary.planned.length,

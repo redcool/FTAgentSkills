@@ -1,181 +1,159 @@
 ---
 name: ft-multi-agent-game-studio
 description: >-
-  Bootstrap and operate an FT-style small-and-lean multi-agent game studio workspace
-  with SimpleFileBrain (full docsRules, Readme.txt, Agent_Inbox, Human_AI_Sync_Info),
-  FTEngine, FTCommonTools, local SharedAssets, and optional opengame integration.
+  Bootstrap and operate an FT-style MoE federated multi-agent game studio in a single
+  unified root directory (<studio_root>): cross-platform native environment preflight &
+  batch install (Git, Node >=20, Python >=3.10, FFmpeg, Windows TortoiseGit), dsh & agy CLI
+  login check with explicit human pause, single-root dsh-remote AG Web console assembly,
+  MoE 6-seat core SimpleFileBrain, embedded <Project>/SimpleFileBrain/ (5-seat pod, zero
+  nested .git), FTEngine, FTCommonTools, local SharedAssets, and optional Forma/opengame.
   Use when the user asks to create a new multi-agent game studio, recreate the FT studio
-  workflow, configure shared engine/assets/memory across multiple game repos, or
-  standardize human-AI collaboration.
+  workflow, or standardize human-AI collaboration across multiple game repos.
 ---
 
-# FT Multi-Agent Game Studio Blueprint
+# FT Multi-Agent Game Studio Blueprint (`v1.1.0.0`)
 
-Use this skill to rapidly reconstruct a lean, production-tested multi-agent game studio modeled on the **FT Studio** architecture.
+Use this skill to spin up a complete, production-tested **MoE Federated Multi-Agent Game Studio** inside **one single root directory `<studio_root>`** — from bare OS preflight to a live AG Web Console (`http://127.0.0.1:3200/ag`).
 
 ## Official GitHub Repository References
 
-Every new studio pulls from these canonical open-source bases:
-
-| Directory / Tool | GitHub Repository URL | Role | Default Download Behavior |
+| Directory / Tool | GitHub Repository URL | Role | Default Behavior |
 | --- | --- | --- | --- |
-| `FTEngine` | `https://github.com/redcool/FTEngine.git` | L3 modular Three.js (WebGL2 / WebGPU) engine components | Cloned by default (skip offline via `--skip-clone`) |
-| `FTCommonTools` | `https://github.com/redcool/FTCommonTools.git` | L1 / L2 zero-coupling pure logic modules & offline asset pipelines | Cloned by default (skip offline via `--skip-clone`) |
-| `FTAgentSkills` | `https://github.com/redcool/FTAgentSkills.git` | Studio workflow & specialized Agent Skills collection | Optional clone into workspace or global `~/.agents/skills/` |
-| `dsh-remote` | `https://github.com/redcool/dsh-remote-ngrok.git` | Remote mobile/Web hub (`/hub`, `/ag`), Inbox Bus UI & Bounded Auto-Driver | Optional clone (typically deployed alongside workspace for remote control) |
-| `Forma` | `https://github.com/wrong-nebula/forma.git` | Pure-Rust headless hard-surface 3D modeling CLI/MCP (`GPL-3.0`: **offline `.glb` production by `AssetDev` only — NEVER embed in runtime!**) | Optional shallow clone (`git clone --depth 1`) |
-| `opengame` | `https://github.com/nexu-io/opengame.git` | OpenGame game templates & playtest runtime (large repository) | **NOT downloaded by default.** Ask user to confirm (`--with-opengame`) or let them `git clone` later |
-| `SimpleMCPServer` (`docsRules` upstream) | `https://github.com/redcool/SimpleMCPServer` | Upstream reference for studio work & engineering discipline rules (bundled inside `templates/SimpleFileBrain/docsRules/`) | Reference only |
+| `dsh-remote` | `https://github.com/redcool/dsh-remote-ngrok.git` | Single-root AG Web Console (`/ag`), Hub (`/hub`), Inbox Bus & Bounded Auto-Driver | Assembled into `<studio_root>/dsh-remote/` by `setup-dsh-and-remote.mjs` |
+| `FTEngine` | `https://github.com/redcool/FTEngine.git` | L3 modular Three.js (WebGL2 / WebGPU) engine components | Cloned by default (`--skip-clone` offline) |
+| `FTCommonTools` | `https://github.com/redcool/FTCommonTools.git` | L1 / L2 pure logic modules, offline asset pipelines, bundle exclusion & 5-repo gate | Cloned by default (`--skip-clone` offline) |
+| `FTAgentSkills` | `https://github.com/redcool/FTAgentSkills.git` | Studio workflow & specialized Agent Skills collection | Optional clone or global `~/.agents/skills/` |
+| `Forma` | `https://github.com/wrong-nebula/forma.git` | Rust headless hard-surface 3D CLI/MCP (`GPL-3.0`: **offline `.glb` production by `AssetDev` only — NEVER embed in runtime!**) | Opt-in shallow clone via `--with-forma` |
+| `opengame` | `https://github.com/nexu-io/opengame.git` | OpenGame templates & playtest runtime (large repo) | **NOT downloaded by default.** Ask human to confirm (`--with-opengame`) |
+| `dsh` | `https://github.com/deepseek-ai/deepseek-harness` | DeepSeek Harness Agent runtime | Detected in Step 1; human installs & signs in |
 
 ---
 
-## Target New Studio Directory Layout
+## Single-Root MoE Directory Layout (`<studio_root>`)
 
 ```text
-new_studio/
-├── SimpleFileBrain/                  # Collective human (*.txt) + agent (*.md) memory
+<studio_root>/
+├── SimpleFileBrain/                  # Core shared brain (MoE 6 seats: PM / PM_Ops / WorldWriter / FTEngineMaster / AssetDev / ToolsDev)
 │   ├── Readme.txt                    # Bundled human-AI symbiosis manual
 │   ├── 人机共享.txt                   # Human anchor: workspace & repo paths
-│   ├── 工作室工程目录架构.txt          # Human anchor: directory & roster outline
-│   ├── 常用资源.md                    # Shared repo URLs & free/commercial resource index
-│   ├── docsRules/                    # Bundled full agent discipline rules
-│   │   ├── Agent工作纪律.md
-│   │   └── Agent代码工程纪律.md
-│   ├── Agent_Inbox/                  # README.md + board.md + inbox-<RoleId>.md
-│   ├── Human_AI_Sync_Info/           # Tier-1 short-term working memory (overwrite-refresh <=150 lines)
-│   ├── MemoryArchive/                # Tier-2 daily snapshots & Tier-3 weekly summaries
-│   │   └── YYYY/MM/W1~W5/          # agents/<RoleId>/<RoleId>_YYYY-MM-DD.md + weekly_summary/<RoleId>_YYYY-MM_Wx.md
-│   ├── ProjectManager/               # PM schedules, plans & acceptance audits
-│   ├── EngineDev/                    # Engine roadmap & milestone specs
-│   ├── AssetDev/                     # Asset catalog conventions & pipeline specs
-│   ├── WorldLore/                    # (Optional, --with-world-writer) IP canon & novel drafts
-│   ├── GameDesign/                   # (Optional, --with-game-designer) Playable slice specs & video prompts
-│   ├── ArtDirection/                 # (Optional, --with-art-director) Visual style, 2D/UI, VFX & shader recipes
-│   └── QA/                           # (Optional, --with-qa) Adversarial test plans, reports & release gates
+│   ├── 工作室工程目录架构.txt          # Human anchor: single-root & embedded brain outline
+│   ├── 常用资源.md                    # Canonical repo URLs & resource index
+│   ├── 6 通用agent会议.md             # Roundtable meeting protocol template
+│   ├── 7 通用工作列表.md              # Serial self-driving worklist protocol template
+│   ├── docsRules/                    # Agent工作纪律.md + Agent代码工程纪律.md
+│   ├── Agent_Inbox/                  # README.md + board.md + inbox-<CoreRoleId>.md (PM_Ops = single cross-layer gateway)
+│   ├── Human_AI_Sync_Info/           # Tier-1 hot working memory (<=150 lines)
+│   ├── MemoryArchive/                # Tier-2 daily snapshots & Tier-3 weekly digests
+│   └── ProjectManager / EngineDev / AssetDev / WorldLore
+├── dsh-remote/                       # Single-root remote gateway & AG Web console (config.json auto-merged)
 ├── FTEngine/                         # https://github.com/redcool/FTEngine.git
 ├── FTCommonTools/                    # https://github.com/redcool/FTCommonTools.git
 ├── SharedAssets/                     # Local-only shared asset pool (NEVER a Git repo)
-├── opengame/                         # (Optional, large) https://github.com/nexu-io/opengame.git
-└── <GameA>/, <GameB>/ ...            # Optional L4 full-stack game repositories
+├── Forma/                            # (Optional --with-forma) GPL-3.0 offline-only 3D generator
+├── opengame/                         # (Optional --with-opengame) Large repo, skipped by default
+└── <GameA>/                          # Independent L4 game repository
+    └── SimpleFileBrain/              # Embedded 5-seat project brain (PM_Ops / Designer / Art / Dev / QA; ZERO nested .git!)
 ```
 
 ---
 
-## Core Design Philosophy
+## Four-Step End-to-End Reconstruction Workflow
 
-1. **Star-Topology Control (Eliminate Multi-Window Bottlenecks)**
-   - **Human Owner**: Sets direction, discusses details with PM, makes key decisions, and approves cross-project dispatches.
-   - **Project Manager (`PM`)**: Lightweight, always-responsive hub focused strictly on decision framing, task decomposition, priority scheduling, and independent milestone acceptance. Never edits game or engine source code directly.
-   - **Three Orthogonal Platform Pillars**:
-     - `FTEngineMaster`: Pure runtime engine modules (`FTCommonTools` L1/L2 zero-coupling bricks + `FTEngine` L3 framework-bound components).
-     - `AssetDev`: Sole writer of local `SharedAssets/` + offline asset conversion/decimation/baking pipelines (`FTCommonTools` offline tools).
-     - `ToolsDev`: Remote control gateway, file-bus tooling, CI, and unified cross-platform packaging shells (e.g., Steam Tauri + Mobile Capacitor).
-   - **Optional IP / Novel Role (`WorldWriter`)**: Enable via `--with-world-writer` when the studio writes long-form novels or maintains a shared IP canon across >= 2 games (keeps heavy creative writing orthogonal to lightweight `PM` scheduling).
-   - **Optional Game Design Role (`GameDesigner`)**: Enable via `--with-game-designer` when >= 2 games move from technical prototypes into gameplay/level/economy depth. Uses **Video-First Playable Slices** (keyframes + 5–10s gameplay slice video stored in `SharedAssets/design-slices/` + 1-page spec/CSV in `SimpleFileBrain/GameDesign/`) so `AssetDev` and game agents align rapidly without text ambiguity.
-   - **Optional Art & TA Role (`ArtDirector`)**: Enable via `--with-art-director` to decouple visual style, 2D/UI specs, VFX recipes, and lightweight stylized shaders from `AssetDev`'s pipeline engineering (`SimpleFileBrain/ArtDirection/` + `SharedAssets/art-concepts/`).
-   - **Optional QA & Release Role (`QA`)**: Enable via `--with-qa` to keep `PM` lightweight while dedicating an independent adversarial playtester & release gatekeeper (read-only on game repos, pairs with `ToolsDev` on automated test harnesses).
-   - **Full-Stack Game Agents**: One autonomous agent per game repository (end-to-end data tables, simulation, rendering, UI, unit tests).
+### Step 0: Pick `<studio_root>` & Native Environment Preflight + Confirmed Batch Install
+Ask the human to choose **one single root directory `<studio_root>`** (and studio name / optional initial `--games`). Then run the OS-native preflight script **before** requiring Node.js:
 
-2. **Three-Tier Cognitive File Memory (`SimpleFileBrain/`)**
-   - **Invariant Canon Layer**: Human `*.txt` direction anchors (`Readme.txt`, `人机共享.txt`, `工作室工程目录架构.txt`), `docsRules/`, and `WorldLore/canon/` — never wiped.
-   - **Tier 1 — Short-Term Working Memory (`Human_AI_Sync_Info/`)**: Overwrite-refreshed on each iteration (keep concise <= 150 lines) before triggering the next wave — prevents unbounded context bloat.
-   - **Tier 2 — Long-Term Daily Snapshots (`MemoryArchive/YYYY/MM/W1~W5/agents/<RoleId>/<RoleId>_YYYY-MM-DD.md`)**: Zero-token idempotent daily snapshots combining directory-tree scoping with global filename search (`skip-if-exists` + SHA-256 cross-day dedup, safe to re-run anytime after 00:00 via `scripts/archive-daily-memory.mjs --yesterday`).
-   - **Tier 3 — Long-Term Weekly Digests (`MemoryArchive/YYYY/MM/W1~W5/weekly_summary/<RoleId>_YYYY-MM_Wx.md`)**: Per-agent weekly semantic summaries + `_StudioSummary_YYYY-MM_Wx.md` compiled by `PM` (annual digest `YYYY/YEAR-SUMMARY.md` stays manual by design).
-   - **Engineering Thinking Discipline**: Apply **Toyota 5-Why** (3–5 deep whys) for root-cause debugging/postmortems and **SWOT** 4-quadrant matrices for major architecture/tooling trade-offs.
+- **Windows (PowerShell 5.1 & 7+)** — checks `Git`, `Node.js >= 20 LTS`, `Python >= 3.10`, `FFmpeg`, and Windows-default `TortoiseGit` (`-SkipTortoiseGit` to opt out):
+  ```powershell
+  # 1) Read-only audit first (JSON output for agent parsing)
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\preflight-env.ps1 -CheckOnly -Json
 
-3. **File-Based Work-Order Bus (`SimpleFileBrain/Agent_Inbox/`)**
-   - Cross-agent requests flow strictly through structured Markdown tickets (`PENDING` -> `DISPATCHED` -> `DONE` / `REJECTED`) in `inbox-<RoleId>.md`, summarized in `board.md`.
+  # 2) Show missing list to the human for ONE confirmation, then batch-install via winget
+  #    (automatically reloads Machine + User PATH from registry & re-verifies versions without restarting shell)
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\preflight-env.ps1 -Install
+  ```
+- **macOS / Linux (`bash`, pure LF)** — checks `Git`, `Node.js >= 20`, `Python >= 3.10`, `FFmpeg` (automatically marks `TortoiseGit` as `skipped (Windows-only GUI; use your preferred Git CLI/GUI)`):
+  ```bash
+  bash ./scripts/preflight-env.sh --check-only --json
+  # After human confirms once:
+  bash ./scripts/preflight-env.sh --install
+  ```
+*(Both scripts support `-DryRun` / `--dry-run` for zero-side-effect rehearsal.)*
 
-For deep architectural rationale, read:
+### Step 1: Check `dsh` & `ag`/`agy` CLI Login — Explicitly Pause for Human Authorization
+Run the runtime probe (can dry-run safely first):
+
+```bash
+node ./scripts/setup-dsh-and-remote.mjs --target <studio_root> --dry-run --json
+```
+
+- Inspect `runtime.needsHumanPause` and `runtime.humanActionRequired`.
+- **HARD RULE**: Never bypass, fake, or guess account credentials or API keys. If `dsh` (`https://github.com/deepseek-ai/deepseek-harness`) or `agy` CLI is missing or not yet logged in, **present the exact install/login commands and PAUSE**, waiting for the human to finish signing in / setting API keys and confirm before proceeding to Step 2.
+
+### Step 2: Single-Root Assembly (`dsh-remote` + Core Repos + MoE Embedded Brains)
+Once Step 0 & Step 1 are ready, run the two zero-dependency setup scripts targeting the **same `<studio_root>`**:
+
+```bash
+# 2A. Clone & wire <studio_root>/dsh-remote/ (idempotent npm install + lossless config.json merge)
+node ./scripts/setup-dsh-and-remote.mjs --target <studio_root> --port 3200
+
+# 2B. Bootstrap MoE 6-seat core SimpleFileBrain, FTEngine, FTCommonTools, SharedAssets,
+#     and embedded <Game>/SimpleFileBrain/ (5-seat pod, zero nested .git)
+node ./scripts/bootstrap-studio.mjs --target <studio_root> --studio <StudioName> --games GameA,GameB --init-git
+```
+
+Optional `bootstrap-studio.mjs` flags:
+- `--with-forma`: Shallow-clone `Forma` (`GPL-3.0` offline-only modeling by `AssetDev`).
+- `--with-opengame`: Clone large `opengame` repo (ONLY pass after explicit human confirmation!).
+- `--skip-clone`: Generate offline skeleton with manual `git clone` instructions.
+- `--with-game-designer` / `--with-art-director` / `--with-qa`: Legacy backward-compatible studio-wide role flags.
+- `--dry-run`: Preview planned files and clones without writing to disk.
+
+### Step 3: Batch-Spawn Role Sessions & Launch AG Web Console
+```bash
+# Preview and spawn deduplicated core role sessions
+node ./scripts/spawn-studio-sessions.mjs --target <studio_root> --dry-run
+node ./scripts/spawn-studio-sessions.mjs --target <studio_root>
+
+# Spawn 5-seat pod sessions for any game project
+node ./scripts/spawn-studio-sessions.mjs --target <studio_root> --project GameA
+```
+
+Then start `dsh-remote` (`<studio_root>/dsh-remote/start_remote_all.bat` on Windows desktop or `start_remote_all.sh` on macOS/Linux) and hand the human the ready URLs:
+- **AG Web Console**: `http://127.0.0.1:3200/ag` (click **「📂 导入工作室」** if not auto-loaded — `<studio_root>` is already pre-registered in `config.json`!)
+- **Unified Hub**: `http://127.0.0.1:3200/hub`
+
+---
+
+## Day-to-Day Operations & Companion Scripts
+
+```bash
+# Add a new game project with embedded <NewGame>/SimpleFileBrain/ (5 seats, zero nested .git)
+node ./scripts/create-project-brain.mjs --target <studio_root> --project NewGame --label "New Game"
+
+# Wake a target agent after writing a ticket .md
+node ./scripts/notify-agent.mjs --target <studio_root> --to ToolsDev --ticket T-20261208-003 --async
+
+# Zero-token daily memory archive (core + all embedded project brains)
+node ./scripts/archive-daily-memory.mjs --target <studio_root>
+
+# Create roundtable meeting / serial self-driving worklist
+node ./scripts/create-meeting.mjs --target <studio_root> --host PM --topic "<Topic>" --participants "PM_Ops,ToolsDev"
+node ./scripts/create-worklist.mjs --target <studio_root> --to ToolsDev --title "<Title>" --items "W1:Task1,W2:Task2"
+
+# Run built-in zero-dependency script self-tests
+node --test ./scripts/studio-scripts.test.mjs
+```
+
+Deep references:
 - [Architecture & Role Boundaries](./references/architecture-and-roles.md)
+- [MoE Federated Studio Spec](./references/moe-federated-studio.md)
 - [Inbox Bus Protocol](./references/inbox-bus-protocol.md)
+- [Roundtable Meeting Protocol](./references/roundtable-meeting-protocol.md)
+- [Worklist Protocol](./references/worklist-protocol.md)
 - [Role Onboarding Prompt Pack](./references/prompt-pack.md)
 
----
-
-## Step-by-Step Reconstruction Workflow
-
-### Step 1: Gather Minimal Studio Inputs
-Ask the user only for what is missing (do not guess):
-1. Target root directory for `new_studio` (all internal paths must remain relative to this root).
-2. Studio / IP name (e.g., `FTStudio`).
-3. Optional initial game project IDs (e.g., `GameAction,GameRPG`), or omit to build the clean platform studio first.
-4. Whether to download the large **`opengame`** repository now (`https://github.com/nexu-io/opengame.git`) — **default is NO**; wait for explicit user confirmation before passing `--with-opengame`, or let the user pull it later.
-5. Whether the studio needs a dedicated **`WorldWriter`** agent (`--with-world-writer`) for long-form novel / shared IP worldbuilding.
-
-### Step 2: Run the Zero-Dependency Bootstrap Script
-Run the bundled Node 18+ scaffold generator (copies bundled `docsRules/` + `Readme.txt`, builds `SimpleFileBrain/`, clones `FTEngine` & `FTCommonTools`, creates `SharedAssets/`, and skips `opengame` unless explicitly confirmed):
-
-```bash
-# Standard studio bootstrap (clones FTEngine & FTCommonTools; skips large opengame by default)
-node ./scripts/bootstrap-studio.mjs --target <new_studio_dir> --studio <StudioName> --games <GameA,GameB>
-```
-
-Optional flags:
-- `--with-opengame`: Clone `https://github.com/nexu-io/opengame.git` into `<target>/opengame` (only pass after user confirms!).
-- `--with-world-writer`: Add dedicated `WorldWriter` role (`SimpleFileBrain/WorldLore/`, inbox, and sync log).
-- `--with-game-designer`: Add dedicated `GameDesigner` role (`SimpleFileBrain/GameDesign/`, `SharedAssets/design-slices/`, inbox, and sync log).
-- `--with-art-director`: Add dedicated `ArtDirector` role (`SimpleFileBrain/ArtDirection/`, `SharedAssets/art-concepts/`, inbox, and sync log).
-- `--with-qa`: Add dedicated `QA` role (`SimpleFileBrain/QA/`, inbox, and sync log; read-only on game code).
-- `--skip-clone`: Generate offline skeleton without running `git clone` (creates placeholder `README.md` with exact `git clone` commands).
-- `--init-git`: Initialize local `main` Git repositories for each game project under `--games` (never initializes `SharedAssets/`).
-- `--dry-run`: Print planned files and clones without writing to disk.
-
-### Step 3: Verify the Generated Studio Skeleton
-Before handing the workspace to the user, verify:
-1. `SimpleFileBrain/Readme.txt` and `SimpleFileBrain/docsRules/` (`Agent工作纪律.md` + `Agent代码工程纪律.md`) were copied completely.
-2. `SimpleFileBrain/Agent_Inbox/board.md` lists `PM`, `FTEngineMaster`, `AssetDev`, `ToolsDev`, optional `WorldWriter`, and every game agent, each with matching `inbox-*.md` and `Human_AI_Sync_Info/` sync log.
-3. `FTEngine/` and `FTCommonTools/` are cloned (or have clear manual `git clone` instructions if `--skip-clone`).
-4. `opengame/` was **not** downloaded unless explicitly confirmed; provide the manual command `git clone https://github.com/nexu-io/opengame.git opengame` for later use.
-5. `SharedAssets/` is **not** a Git repository.
-
-### Step 4: Batch-Spawn All Role Sessions (Zero Manual Clicking!)
-Instead of asking a new user to manually create 6–12 agent sessions one by one, run the bundled zero-dependency session spawner:
-
-```bash
-# Preview planned role sessions without creating (safe dry-run)
-node ./scripts/spawn-studio-sessions.mjs --target <new_studio_dir> --dry-run
-
-# Create idle titled/tagged sessions for all Antigravity roles (deduplicated, zero quota burst)
-node ./scripts/spawn-studio-sessions.mjs --target <new_studio_dir>
-
-# Create all sessions and immediately kick off selected lead roles (or pass --start-all)
-node ./scripts/spawn-studio-sessions.mjs --target <new_studio_dir> --start FTEngineMaster,AssetDev,GameDesigner,QA --model pro
-```
-
-- **On Antigravity**: Uses the local `ConversationService` (`ANTIGRAVITY_LS_ADDRESS` + `ANTIGRAVITY_CSRF_TOKEN`) with `ListConversations` deduplication (`ft-role:<RoleId>` tag) so re-running never creates duplicate sessions.
-- **On other runtimes (Claude Code / Codex / OpenCode / DSH)**: Automatically degrades to printing ready-to-paste onboarding prompts from [prompt-pack.md](./references/prompt-pack.md) in recommended activation order (`PM` -> `FTEngineMaster` & `AssetDev` -> `ToolsDev` / `WorldWriter` / `GameDesigner` / `QA` / Game Agents).
-
-### Step 5: Wave-Style Cross-Agent Notification (`Write .md -> Notify Target`)
-Follow `SimpleFileBrain/Readme.txt`: agents always communicate via Markdown files first, then optionally trigger a bounded wake-up script so work ripples forward like a wave without manual human nudging:
-
-```bash
-# Wake an existing idle role session to read its latest inbox / target md
-node ./scripts/notify-agent.mjs --target <new_studio_dir> --to ToolsDev --ticket T-20261205-016 --async
-
-# Archive yesterday's (or today's) changed working-memory files into MemoryArchive/YYYY/MM/W1~W5/agents/<RoleId>/ (idempotent, zero LLM tokens)
-node ./scripts/archive-daily-memory.mjs --target <new_studio_dir>
-
-# Create a single-file multi-agent roundtable meeting (Scheme 2 -> Human_AI_Sync_Info/meetings/)
-node ./scripts/create-meeting.mjs --target <new_studio_dir> --host PM --topic "<Topic>" --participants "RoleA,RoleB"
-
-# Create a serial self-driving Worklist .md (7 通用工作列表.md -> one item per review cycle)
-node ./scripts/create-worklist.mjs --target <new_studio_dir> --to FTEngineMaster --title "<WorklistTitle>" --items "W1:Task1,W2:Task2"
-
-# Initialize a MoE embedded per-project brain (<ProjectName>/SimpleFileBrain/ with 5-role pod, zero extra repos)
-node ./scripts/create-project-brain.mjs --target <new_studio_dir> --project <ProjectName> --label "<DisplayName>"
-
-# Batch-spawn the 5-role project pod sessions (PM_Ops / Designer / Art / Dev / QA)
-node ./scripts/spawn-studio-sessions.mjs --target <new_studio_dir> --project <ProjectName> --dry-run
-```
-
-See [roundtable-meeting-protocol.md](./references/roundtable-meeting-protocol.md), [worklist-protocol.md](./references/worklist-protocol.md), and [moe-federated-studio.md](./references/moe-federated-studio.md) for the exact protocols.
-
----
-
 ## Non-Negotiable Governance Redlines
-
-- **STRICT Prohibition on Physical Deletion (Day & Night)**: NEVER run `rm -rf` or physically delete any file/directory. Move every deleted/obsolete item into each repository's `.trash/` directory.
-- **Clean Repo Roots**: Put all temporary logs, probes, and build outputs in `tmp/`.
-- **Commercial Asset Isolation**: Raw packs and converted `SharedAssets/` stay local (never committed to public Git repos); every game must degrade gracefully to procedural placeholders when commercial assets are absent.
-- **Expansion Threshold (Anti-Bloat Rule)**: Never split a new permanent agent unless all 3 conditions hold: (a) serves >= 2 projects continuously, (b) orthogonal cadence that clashes with an existing role, and (c) requires a single-writer ownership boundary.
+- **Zero Physical Deletion**: Move obsolete files to `<repo>/.trash/`, never run `rm -rf`.
+- **Zero Nested `.git` in `<Game>/SimpleFileBrain/`**: Embedded brains live directly inside their game repo and are automatically excluded from release bundles (`FTCommonTools/cross-platform-shell`).
+- **Single Cross-Layer Gateway**: Subproject agents never contact core platform pillars directly — route through `PM_Ops_<Game>` -> core `PM_Ops`.
+- **Commercial Asset Isolation**: `SharedAssets/` is local-only (never a Git repo); every game degrades gracefully without commercial assets.
