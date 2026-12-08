@@ -1,6 +1,6 @@
-# FT 多 Agent 游戏工作室流程技能包（`ft-multi-agent-game-studio` `v1.1.0.0`）
+# FT 多 Agent 游戏工作室流程技能包（`ft-multi-agent-game-studio` `v1.1.0.1`）
 
-> 来自实战沉淀的小而精 **MoE 联邦多 Agent 游戏工作室 Skill + 零依赖全栈一键建站套件**。用户只需选定 **1 个统一工作室根目录 `<studio_root>`**，即可按「Step 0 跨平台原生体检安装 → Step 1 运行时与登录显式暂停引导 → Step 2 单目录装配 `dsh-remote` + 核心仓 + MoE 中台 6 席与项目内嵌 `<Project>/SimpleFileBrain/` → Step 3 建壳启动 AG Web 总控台」全流程开箱即用。
+> 来自实战沉淀的小而精 **FT 联邦多 Agent 游戏工作室 Skill + 零依赖全栈一键建站套件**。用户只需选定 **1 个统一工作室根目录 `<studio_root>`**，即可按「Step 0 跨平台原生体检安装 → Step 1 运行时与登录显式暂停引导 → Step 2 单目录装配 `dsh-remote` + 核心仓 + 中台 6 席与项目内嵌 `<Project>/SimpleFileBrain/` → Step 3 建壳启动 AG Web 总控台」全流程开箱即用。
 
 [English README](./README.md) · [Skill 执行手册](./SKILL.md)
 
@@ -24,7 +24,7 @@
 
 ```text
 <studio_root>/
-├── SimpleFileBrain/                  # 中台大脑（MoE 默认 6 席：PM / PM_Ops / WorldWriter / FTEngineMaster / AssetDev / ToolsDev）
+├── SimpleFileBrain/                  # 中台大脑（默认 6 席：PM / PM_Ops / WorldWriter / FTEngineMaster / AssetDev / ToolsDev）
 │   ├── Readme.txt                    # 内置人机共生说明文件（人类 *.txt / Agent *.md）
 │   ├── 人机共享.txt                   # 人类维护的基础路径与仓库锚点
 │   ├── 工作室工程目录架构.txt          # 单根目录与项目内嵌大脑架构大纲
@@ -81,7 +81,7 @@ bash ./scripts/preflight-env.sh --install
 # Step 1：体检 dsh 与 agy CLI 登录状态（若返回 needsHumanPause=true，须先等人类登录/配 Key）
 node ./scripts/setup-dsh-and-remote.mjs --target ./my_studio --dry-run --json
 
-# Step 2：单根目录一体化落地 dsh-remote + MoE 中台 6 席 + 游戏内嵌大脑
+# Step 2：单根目录一体化落地 dsh-remote + FT 联邦中台 6 席 + 游戏内嵌大脑
 node ./scripts/setup-dsh-and-remote.mjs --target ./my_studio --port 3200
 node ./scripts/bootstrap-studio.mjs --target ./my_studio --studio MyStudio --games GameA,GameB --init-git
 

@@ -1,19 +1,19 @@
 ---
 name: ft-multi-agent-game-studio
 description: >-
-  Bootstrap and operate an FT-style MoE federated multi-agent game studio in a single
+  Bootstrap and operate an FT Federated multi-agent game studio in a single
   unified root directory (<studio_root>): cross-platform native environment preflight &
   batch install (Git, Node >=20, Python >=3.10, FFmpeg, Windows TortoiseGit), dsh & agy CLI
   login check with explicit human pause, single-root dsh-remote AG Web console assembly,
-  MoE 6-seat core SimpleFileBrain, embedded <Project>/SimpleFileBrain/ (5-seat pod, zero
+  FT Federated 6-seat core SimpleFileBrain, embedded <Project>/SimpleFileBrain/ (5-seat pod, zero
   nested .git), FTEngine, FTCommonTools, local SharedAssets, and optional Forma/opengame.
   Use when the user asks to create a new multi-agent game studio, recreate the FT studio
   workflow, or standardize human-AI collaboration across multiple game repos.
 ---
 
-# FT Multi-Agent Game Studio Blueprint (`v1.1.0.0`)
+# FT Multi-Agent Game Studio Blueprint (`v1.1.0.1`)
 
-Use this skill to spin up a complete, production-tested **MoE Federated Multi-Agent Game Studio** inside **one single root directory `<studio_root>`** — from bare OS preflight to a live AG Web Console (`http://127.0.0.1:3200/ag`).
+Use this skill to spin up a complete, production-tested **FT Federated Multi-Agent Game Studio** inside **one single root directory `<studio_root>`** — from bare OS preflight to a live AG Web Console (`http://127.0.0.1:3200/ag`).
 
 ## Official GitHub Repository References
 
@@ -29,11 +29,11 @@ Use this skill to spin up a complete, production-tested **MoE Federated Multi-Ag
 
 ---
 
-## Single-Root MoE Directory Layout (`<studio_root>`)
+## Single-Root FT Federated Directory Layout (`<studio_root>`)
 
 ```text
 <studio_root>/
-├── SimpleFileBrain/                  # Core shared brain (MoE 6 seats: PM / PM_Ops / WorldWriter / FTEngineMaster / AssetDev / ToolsDev)
+├── SimpleFileBrain/                  # Core shared brain (6 seats: PM / PM_Ops / WorldWriter / FTEngineMaster / AssetDev / ToolsDev)
 │   ├── Readme.txt                    # Bundled human-AI symbiosis manual
 │   ├── 人机共享.txt                   # Human anchor: workspace & repo paths
 │   ├── 工作室工程目录架构.txt          # Human anchor: single-root & embedded brain outline
@@ -89,14 +89,14 @@ node ./scripts/setup-dsh-and-remote.mjs --target <studio_root> --dry-run --json
 - Inspect `runtime.needsHumanPause` and `runtime.humanActionRequired`.
 - **HARD RULE**: Never bypass, fake, or guess account credentials or API keys. If `dsh` (`https://github.com/deepseek-ai/deepseek-harness`) or `agy` CLI is missing or not yet logged in, **present the exact install/login commands and PAUSE**, waiting for the human to finish signing in / setting API keys and confirm before proceeding to Step 2.
 
-### Step 2: Single-Root Assembly (`dsh-remote` + Core Repos + MoE Embedded Brains)
+### Step 2: Single-Root Assembly (`dsh-remote` + Core Repos + Embedded Project Brains)
 Once Step 0 & Step 1 are ready, run the two zero-dependency setup scripts targeting the **same `<studio_root>`**:
 
 ```bash
 # 2A. Clone & wire <studio_root>/dsh-remote/ (idempotent npm install + lossless config.json merge)
 node ./scripts/setup-dsh-and-remote.mjs --target <studio_root> --port 3200
 
-# 2B. Bootstrap MoE 6-seat core SimpleFileBrain, FTEngine, FTCommonTools, SharedAssets,
+# 2B. Bootstrap FT Federated 6-seat core SimpleFileBrain, FTEngine, FTCommonTools, SharedAssets,
 #     and embedded <Game>/SimpleFileBrain/ (5-seat pod, zero nested .git)
 node ./scripts/bootstrap-studio.mjs --target <studio_root> --studio <StudioName> --games GameA,GameB --init-git
 ```
@@ -146,7 +146,7 @@ node --test ./scripts/studio-scripts.test.mjs
 
 Deep references:
 - [Architecture & Role Boundaries](./references/architecture-and-roles.md)
-- [MoE Federated Studio Spec](./references/moe-federated-studio.md)
+- [FT Federated Studio Spec](./references/ft-federated-studio.md)
 - [Inbox Bus Protocol](./references/inbox-bus-protocol.md)
 - [Roundtable Meeting Protocol](./references/roundtable-meeting-protocol.md)
 - [Worklist Protocol](./references/worklist-protocol.md)

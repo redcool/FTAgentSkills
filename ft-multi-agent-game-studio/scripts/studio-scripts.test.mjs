@@ -199,7 +199,7 @@ test('4. setup-dsh-and-remote.mjs 支持 --dry-run --json 并在临时目录无�
   }
 });
 
-test('5. bootstrap-studio.mjs 生成中台 MoE 6 席(含 PM_Ops)与内嵌 <Game>/SimpleFileBrain/、无嵌套 .git 且默认不下载 opengame', () => {
+test('5. bootstrap-studio.mjs 生成中台 FT 联邦 6 席(含 PM_Ops)与内嵌 <Game>/SimpleFileBrain/、无嵌套 .git 且默认不下载 opengame', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ft-skill-bootstrap-'));
   try {
     const out = execFileSync(

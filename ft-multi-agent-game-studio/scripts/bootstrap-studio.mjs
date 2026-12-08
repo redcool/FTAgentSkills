@@ -2,9 +2,9 @@
 /**
  * bootstrap-studio.mjs — 零依赖 FT 多 Agent 游戏工作室一键脚手架生成器（Node 18+）。
  *
- * 生成目录结构（决策 #25 / #26 单根目录 + MoE 项目内嵌大脑）：
+ * 生成目录结构（FT 联邦架构 · 单根目录 + 项目内嵌大脑）：
  *   <target>/
- *     SimpleFileBrain/            # 中台共享大脑（MoE 6 席：PM/PM_Ops/WorldWriter/FTEngineMaster/AssetDev/ToolsDev）
+ *     SimpleFileBrain/            # 中台共享大脑（6 席：PM/PM_Ops/WorldWriter/FTEngineMaster/AssetDev/ToolsDev）
  *     dsh-remote/                 # 单根目录远程总控与 AG Web 网关（由 setup-dsh-and-remote.mjs 装配）
  *     FTEngine/                   # https://github.com/redcool/FTEngine.git（默认克隆，支持 --skip-clone）
  *     FTCommonTools/              # https://github.com/redcool/FTCommonTools.git（默认克隆，支持 --skip-clone）
@@ -155,7 +155,7 @@ async function copyTemplateFileSafe(relativeTemplatePath, destinationPath, dryRu
 }
 
 function buildRoleList(games, withWorldWriter, withGameDesigner, withQa, withArtDirector) {
-  // MoE 联邦中台默认 6 席：PM + PM_Ops（跨层单口网关）+ WorldWriter + FTEngineMaster + AssetDev + ToolsDev
+  // FT 联邦中台默认 6 席：PM + PM_Ops（跨层单口网关）+ WorldWriter + FTEngineMaster + AssetDev + ToolsDev
   const coreRoles = [
     {
       id: 'PM',
@@ -232,7 +232,7 @@ function buildRoleList(games, withWorldWriter, withGameDesigner, withQa, withArt
     });
   }
 
-  // 兼顾 MoE 项目内嵌大脑：各游戏项目自有 5 席落盘在 <Game>/SimpleFileBrain/，中台不再重复膨胀大量子项目平铺席位
+  // FT 联邦项目内嵌大脑：各游戏项目自有 5 席落盘在 <Game>/SimpleFileBrain/，中台不再重复膨胀大量项目平铺席位
   void games;
   void withWorldWriter;
   return coreRoles;
@@ -292,7 +292,7 @@ function buildHumanArchitectureTxt(studioName, games, withWorldWriter, withGameD
     withQa ? '\n    QA：独立测试报告、刁钻用例与发行检查表目录（QA 维护）' : '',
   ].join('');
 
-  return `# ${studioName} 工作室工程目录架构（单根目录 + MoE 项目内嵌大脑）
+  return `# ${studioName} 工作室工程目录架构（FT 联邦架构 · 单根目录 + 项目内嵌大脑）
 
 # 主工作目录（全工作室唯一根目录 <studio_root>）:
     所有核心仓、中台大脑、dsh-remote 与子项目均收敛于同一根目录，全部文档与脚本使用相对路径，便于整体迁移。
@@ -320,7 +320,7 @@ opengame（可选，包体较大，默认不自动下载，按需传 --with-open
 SharedAssets（本地共享资产池，永不建 Git 仓）
     AssetDev 唯一写入，游戏项目只读挂载
 
-# 中台群体记忆（MoE 6 席：PM / PM_Ops / WorldWriter / FTEngineMaster / AssetDev / ToolsDev）
+# 中台群体记忆（FT 联邦 6 席：PM / PM_Ops / WorldWriter / FTEngineMaster / AssetDev / ToolsDev）
 SimpleFileBrain
     人机共享中台记忆中心（人类 *.txt，Agent *.md）
     docsRules：全员工作与代码工程纪律
@@ -712,7 +712,7 @@ async function runBootstrap() {
     });
   }
 
-  // 6. 可选初始化各游戏项目仓库目录，并自动生成 MoE 项目内嵌大脑 <Game>/SimpleFileBrain/（5 席，严禁嵌套 .git）
+  // 6. 可选初始化各游戏项目仓库目录，并自动生成 FT 联邦项目内嵌大脑 <Game>/SimpleFileBrain/（5 席，严禁嵌套 .git）
   const embeddedBrains = [];
   const createBrainScript = path.join(scriptDirectory, 'create-project-brain.mjs');
   for (const gameId of config.games) {

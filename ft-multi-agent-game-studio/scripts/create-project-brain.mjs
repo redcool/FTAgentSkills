@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * create-project-brain.mjs — 零依赖 MoE 联邦工作室「项目内嵌记忆大脑」一键初始化脚本（Node 18+）。
+ * create-project-brain.mjs — 零依赖 FT 联邦工作室「项目内嵌记忆大脑」一键初始化脚本（Node 18+）。
  *
- * 严格对齐 SimpleFileBrain/ProjectManager/MoE联邦多项目工作室架构规范v2.md（决策 #25 项目内嵌方案）：
+ * 严格对齐 SimpleFileBrain/ProjectManager/FT联邦多项目工作室架构规范v2.md（项目内嵌方案）：
  * 1. 在 <target>/<ProjectName>/SimpleFileBrain/ 生成标准化子项目大脑（5 席编组：执行PM/策划/艺术/研发/测试），
  *    作为游戏项目仓库的组成目录（零额外 GitHub 仓管理负担，私有化直接对项目仓操作即可，严防嵌套 .git 子模块！）；
  * 2. 内置「跨层单口网关」纪律：本项目仅由 PM_Ops_<Prj> 与中台 SimpleFileBrain/Agent_Inbox/inbox-PM_Ops.md 通信，严禁子项目 Agent 直接打扰中台 4 席；
@@ -174,7 +174,7 @@ tmp/
     path.join(brainDir, 'Readme.md'),
     `# ${brainRel} — 「${opts.label}」项目内嵌记忆大脑
 
-> **架构依据**：[MoE联邦多项目工作室架构规范v2.md](../../SimpleFileBrain/ProjectManager/MoE联邦多项目工作室架构规范v2.md)（决策 #25 项目内嵌方案）  
+> **架构依据**：[FT联邦多项目工作室架构规范v2.md](../../SimpleFileBrain/ProjectManager/FT联邦多项目工作室架构规范v2.md)（项目内嵌方案）  
 > **建立日期**：${today}  
 > **所属项目根目录**：\`../\`${opts.port ? `（默认一键启动端口：\`${opts.port}\`）` : ''}  
 > **共享中台大脑**：\`../../SimpleFileBrain/\`（只读复用 1~7 号根规范、\`docsRules/\`、\`WorldLore/\` 与中台公共规范库）
@@ -247,7 +247,7 @@ ${boardRows}
 > 协议说明：见 \`./README.md\` 与中台 \`../../../SimpleFileBrain/4 通用工单.txt\`（严禁抄正文，仅写 7 行引用）。  
 > 跨层红线：严禁直接给中台 4 席发工单；需要引擎/资产/世界观/工具支持请统一报 \`PM_Ops_${opts.project}\` 转中台 \`PM_Ops\` 分单。
 
-（已建档待命，MoE 稀疏激活随时开工）
+（已建档待命，按需激活随时开工）
 `,
       opts,
       summary
@@ -257,14 +257,14 @@ ${boardRows}
       path.join(brainDir, 'Human_AI_Sync_Info', r.sync),
       `# Agent 同步记录 — ${r.label}（\`${r.id}\`）
 
-> 遵循 \`../../../SimpleFileBrain/docsRules/Agent工作纪律.md\`（含第 17 条 .bat CRLF、第 18 条 MoE 中台网关与第 19 条编辑前重读）与 \`Agent代码工程纪律.md\`。  
+> 遵循 \`../../../SimpleFileBrain/docsRules/Agent工作纪律.md\`（含第 17 条 .bat CRLF、第 18 条 FT 联邦中台网关与第 19 条编辑前重读）与 \`Agent代码工程纪律.md\`。  
 > 所属项目大脑：\`${brainRel}/\` · 项目看板：\`../Agent_Inbox/board.md\`
 
 ## 1. 岗位职责
 - ${r.duty}
 
 ## 2. 里程碑与工作日志
-- **${today}**：完成 MoE 项目内嵌大脑建档，待命随时激活开工。
+- **${today}**：完成 FT 联邦项目内嵌大脑建档，待命随时激活开工。
 `,
       opts,
       summary

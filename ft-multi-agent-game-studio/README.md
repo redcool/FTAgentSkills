@@ -1,6 +1,6 @@
-# FT Multi-Agent Game Studio (`ft-multi-agent-game-studio` `v1.1.0.0`)
+# FT Multi-Agent Game Studio (`ft-multi-agent-game-studio` `v1.1.0.1`)
 
-> A lean, production-tested Agent Skill & zero-dependency full-stack bootstrap toolkit for launching an **FT-style MoE Federated Multi-Agent Game Studio** inside **one single root directory `<studio_root>`**: native OS preflight & batch install (`preflight-env.ps1` / `.sh`), `dsh` & `agy` CLI login guidance, single-root `dsh-remote` AG Web console wiring (`setup-dsh-and-remote.mjs`), MoE 6-seat core `SimpleFileBrain/`, and embedded `<Project>/SimpleFileBrain/` project brains (zero nested `.git`).
+> A lean, production-tested Agent Skill & zero-dependency full-stack bootstrap toolkit for launching an **FT Federated Multi-Agent Game Studio** inside **one single root directory `<studio_root>`**: native OS preflight & batch install (`preflight-env.ps1` / `.sh`), `dsh` & `agy` CLI login guidance, single-root `dsh-remote` AG Web console wiring (`setup-dsh-and-remote.mjs`), 6-seat core `SimpleFileBrain/`, and embedded `<Project>/SimpleFileBrain/` project brains (zero nested `.git`).
 
 [中文文档](./README_cn.md) · [Skill Runbook](./SKILL.md)
 
@@ -24,7 +24,7 @@
 
 ```text
 <studio_root>/
-├── SimpleFileBrain/                  # Core brain (MoE 6 seats: PM / PM_Ops / WorldWriter / FTEngineMaster / AssetDev / ToolsDev)
+├── SimpleFileBrain/                  # Core brain (6 seats: PM / PM_Ops / WorldWriter / FTEngineMaster / AssetDev / ToolsDev)
 │   ├── Readme.txt / 人机共享.txt / 工作室工程目录架构.txt / 常用资源.md
 │   ├── 6 通用agent会议.md / 7 通用工作列表.md
 │   ├── docsRules/                    # Agent工作纪律.md + Agent代码工程纪律.md
@@ -49,7 +49,7 @@
 - `scripts/preflight-env.ps1`: **Step 0 Windows native preflight & batch install** (PS 5.1 & 7+, `Git` / `Node >=20` / `Python >=3.10` / `FFmpeg` / Windows-default `TortoiseGit` with `-SkipTortoiseGit`, registry `Machine + User PATH` reload, `-DryRun`, `-Json`).
 - `scripts/preflight-env.sh`: **Step 0 macOS/Linux native preflight & batch install** (pure `LF`, auto-skips `TortoiseGit` as Windows-only GUI, supports `brew` / `apt-get` / `dnf`, `--dry-run`, `--json`).
 - `scripts/setup-dsh-and-remote.mjs`: **Step 1 + Step 2 setup** — detects `dsh` & `agy` CLI login readiness (`humanActionRequired` pause list), clones `<studio_root>/dsh-remote/`, runs `npm install` only if needed, losslessly merges `config.json`, and prints AG Web URLs.
-- `scripts/bootstrap-studio.mjs`: **Step 2 bootstrap** — builds MoE 6-seat core `SimpleFileBrain/`, clones `FTEngine` & `FTCommonTools` (optional `--with-forma` / `--with-opengame`), creates local `SharedAssets/`, and generates embedded `<Game>/SimpleFileBrain/` for every game in `--games`.
+- `scripts/bootstrap-studio.mjs`: **Step 2 bootstrap** — builds FT Federated 6-seat core `SimpleFileBrain/`, clones `FTEngine` & `FTCommonTools` (optional `--with-forma` / `--with-opengame`), creates local `SharedAssets/`, and generates embedded `<Game>/SimpleFileBrain/` for every game in `--games`.
 - `scripts/create-project-brain.mjs`, `scripts/spawn-studio-sessions.mjs`, `scripts/notify-agent.mjs`, `scripts/archive-daily-memory.mjs`, `scripts/create-meeting.mjs`, `scripts/create-worklist.mjs`.
 - `scripts/studio-scripts.test.mjs`: Zero-dependency `node:test` verification suite.
 
@@ -71,7 +71,7 @@ bash ./scripts/preflight-env.sh --install
 # Step 1: Check dsh & agy CLI login readiness (pause if needsHumanPause=true)
 node ./scripts/setup-dsh-and-remote.mjs --target ./my_studio --dry-run --json
 
-# Step 2: Single-root dsh-remote + MoE studio & embedded project brains
+# Step 2: Single-root dsh-remote + FT Federated studio & embedded project brains
 node ./scripts/setup-dsh-and-remote.mjs --target ./my_studio --port 3200
 node ./scripts/bootstrap-studio.mjs --target ./my_studio --studio MyStudio --games GameA,GameB --init-git
 
