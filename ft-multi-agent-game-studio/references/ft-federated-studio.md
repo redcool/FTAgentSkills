@@ -10,7 +10,10 @@
 5. **工单 v3.1 与项目自玩挑毛病闭环**：
    - **工单 v3.1**：完工移交验收前须补齐 `目标者自评 [0-100]`（含短板自检）与 `下一步工作建议（Next Plan）`；`PM_Ops` 验收达标（`≥ 80`）后执行「归档提交 → 评估 `Next Plan` → 续派下一单或单点停机」三步续推；
    - **自玩挑毛病闭环**：每个可玩里程碑由 `QA_<Prj>` + `Designer_<Prj>` + `Art_<Prj>` 联合自动化/实机自玩并记录手感/视觉/规则缺陷回流 `Dev_<Prj>` 打磨，再呈交人类试玩。
-6. **一键脚手架**：
+6. **多人 / 多机（Git / SVN）协作与 `SimpleFileBrain × SimpleAIBrain` 双脑协同边界**：
+   - **多人/多机 4 条规约**：① 工单/回执号加个人短代号（`T-YYYYMMDD-<user>-NNN`）并优先独立单文件与 `receipts/` 防冲突；② 异时接力直接 `pull/update` 续跑，多人同时并发同一项目须按 Git 分支/SVN 目录隔离（仅 1 位主理人在主干跑 `auto-driver` 与更新 `board.md`）；③ 每次拉取最新代码后先点击「🧠 按身份找回记忆」刷新活会话上下文；④ 商业资产走内网同步且禁写死本机盘符，`.gitignore` 自动排除 `auto-driver-*.json` 与 `*.tmp`。
+   - **双脑协同 5 条护栏（接入 `SimpleAIBrain` 时）**：① **`SimpleFileBrain` 永远是权威真源（SSOT）**，`SimpleAIBrain` 仅作动态语义检索与踩坑经验缓存，冲突一律以 `SimpleFileBrain` 为准并 `memory.edit` 淘汰旧条目；② `.brain.json` / `member-credential.json` / `_pipeline/` 严禁提交入仓；③ 每项目独立 `enroll` 且所有 `memory.save`/`submit_session` 强制带 `project: "<ProjectName>"`（不可事后补标）；④ 共享结论必先落盘 `SimpleFileBrain/*.md`，Hub `:45678` 离线时优雅降级纯文件模式不阻塞；⑤ 统一使用 `dsh-remote` `auto-driver` 调度，严禁混启 `SimpleAIBrain` `_pipeline`。
+7. **一键脚手架**：
    - `node ./scripts/setup-mcp-and-bridges.mjs --target <dir> --bridges auto|all|none|<csv> [--engines <csv>] [--with-aibrain] [--dry-run] [--json]`
    - `node ./scripts/create-project-brain.mjs --target <dir> --project <Prj> [--engine threejs|unity|ue|godot|hybrid] [--legacy] [--proto-sandbox]`
    - `node ./scripts/bootstrap-studio.mjs --target <dir> --studio <Name> --engines unity,threejs --games LegacyGame:unity,ProtoWeb:threejs --mcp-bridges all [--skip-threejs-core]`
