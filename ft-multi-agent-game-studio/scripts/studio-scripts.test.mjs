@@ -1,11 +1,15 @@
-// studio-scripts.test.mjs — FTAgentSkills (ft-multi-agent-game-studio v1.1.0.0) 零依赖全套自动化测试。
+// studio-scripts.test.mjs — FTAgentSkills (ft-multi-agent-game-studio v1.2.0.0) 零依赖全套自动化测试。
 // 覆盖：
 //   1. scripts/*.mjs 全量 node --check 语法校验；
 //   2. preflight-env.ps1 PowerShell Parser 零语法错误校验 + 实跑 -CheckOnly -Json / -DryRun -Install / -SkipTortoiseGit；
 //   3. preflight-env.sh 严格纯 LF 校验 + TortoiseGit 跳过说明与基础语法结构校验；
 //   4. setup-dsh-and-remote.mjs --dry-run --json 与临时目录 config.json 无损幂等合并（不丢既有 token/密码）；
 //   5. bootstrap-studio.mjs --target <tmp> --studio DemoStudio --games GameA,GameB --skip-clone 验证：
-//      中台 PM_Ops 6 席、GameA/SimpleFileBrain & GameB/SimpleFileBrain 内嵌生成、无嵌套 .git、SharedAssets 无 .git、opengame 默认不下载。
+//      中台 PM_Ops 6 席、GameA/SimpleFileBrain & GameB/SimpleFileBrain 内嵌生成、无嵌套 .git、SharedAssets 无 .git、opengame 默认不下载；
+//   6. setup-mcp-and-bridges.mjs --dry-run --json 验证 unity / all / ue / none 同级平铺规划与零副作用；
+//   7. create-project-brain.mjs --engine unity --legacy --proto-sandbox 验证老项目零破坏挂接与 ProjectProfile.md；
+//   8. create-project-brain.mjs --engine godot --legacy 验证自动生成 .gdignore 与 Godot Bridge 指引；
+//   9. bootstrap-studio.mjs 多引擎按游戏分派 + --mcp-bridges all + --skip-threejs-core + 全包零旧术语残留校验。
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -26,6 +30,7 @@ test('1. scripts/*.mjs 全量脚本通过 node --check 语法校验', () => {
     .filter((name) => name.endsWith('.mjs'))
     .sort();
   assert.ok(mjsFiles.includes('setup-dsh-and-remote.mjs'));
+  assert.ok(mjsFiles.includes('setup-mcp-and-bridges.mjs'));
   assert.ok(mjsFiles.includes('bootstrap-studio.mjs'));
   assert.ok(mjsFiles.includes('create-project-brain.mjs'));
   for (const fileName of mjsFiles) {
@@ -251,6 +256,270 @@ test('5. bootstrap-studio.mjs 生成中台 FT 联邦 6 席(含 PM_Ops)与内嵌 
     const resMd = fs.readFileSync(path.join(tmpDir, 'SimpleFileBrain', '常用资源.md'), 'utf8');
     assert.ok(resMd.includes('setup-dsh-and-remote.mjs'));
     assert.ok(resMd.includes('--with-forma'));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('6. setup-mcp-and-bridges.mjs --dry-run --json 校验 unity / all / ue / none 同级平铺规划且零副作用', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ft-skill-mcp-'));
+  try {
+    const scriptPath = path.join(scriptsDir, 'setup-mcp-and-bridges.mjs');
+    const expectedMcpDir = path.join(tmpDir, 'mcp');
+
+    // 6.1 --bridges unity：仅规划 SimpleMCPServer + SimpleMCPBridge_Unity 同级于 <root>/mcp/
+    const unityJson = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [scriptPath, '--target', tmpDir, '--bridges', 'unity', '--dry-run', '--json'],
+        { encoding: 'utf8' }
+      )
+    );
+    assert.equal(unityJson.ok, true);
+    assert.equal(unityJson.dryRun, true);
+    assert.equal(unityJson.mcpDir, expectedMcpDir);
+    assert.equal(unityJson.endpoint, 'http://127.0.0.1:45678/mcp-stream');
+    assert.equal(unityJson.siblingLayoutVerified, true);
+    assert.equal(unityJson.noFakeConfigGenerated, true);
+    assert.deepEqual(unityJson.plannedRepos, ['SimpleMCPServer', 'SimpleMCPBridge_Unity']);
+    assert.equal(
+      unityJson.actions.every((a) => path.dirname(a.target) === expectedMcpDir),
+      true,
+      '所有 MCP 仓库必须严格同级平铺在 <root>/mcp/ 下'
+    );
+
+    // 6.2 --bridges all：规划 SimpleMCPServer + SimpleMCPBridge_Unity + SimpleMCPBridge_Godot + 内置 ue/blender 指引
+    const allJson = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [scriptPath, '--target', tmpDir, '--bridges', 'all', '--dry-run', '--json'],
+        { encoding: 'utf8' }
+      )
+    );
+    assert.deepEqual(allJson.plannedRepos, [
+      'SimpleMCPServer',
+      'SimpleMCPBridge_Unity',
+      'SimpleMCPBridge_Godot',
+    ]);
+    assert.equal(allJson.builtinNotes.some((n) => n.engine === 'ue' && n.extraRemoteClone === false), true);
+    assert.equal(allJson.builtinNotes.some((n) => n.engine === 'blender' && n.socketPort === 9876), true);
+
+    // 6.3 --bridges ue：仅规划 SimpleMCPServer，标明内置 unreal5/ 零额外远程克隆
+    const ueJson = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [scriptPath, '--target', tmpDir, '--bridges', 'ue', '--dry-run', '--json'],
+        { encoding: 'utf8' }
+      )
+    );
+    assert.deepEqual(ueJson.plannedRepos, ['SimpleMCPServer']);
+    const ueNote = ueJson.builtinNotes.find((n) => n.engine === 'ue');
+    assert.ok(ueNote);
+    assert.equal(ueNote.builtin, true);
+    assert.equal(ueNote.extraRemoteClone, false);
+    assert.equal(ueNote.relativePath, 'mcp/SimpleMCPServer/unreal5/');
+
+    // 6.4 --bridges none：零克隆干净退出
+    const noneJson = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [scriptPath, '--target', tmpDir, '--bridges', 'none', '--dry-run', '--json'],
+        { encoding: 'utf8' }
+      )
+    );
+    assert.equal(noneJson.ok, true);
+    assert.deepEqual(noneJson.plannedRepos, []);
+    assert.deepEqual(noneJson.selectedBridges, []);
+
+    // 零磁盘副作用
+    assert.equal(fs.existsSync(expectedMcpDir), false, 'dry-run 不得在磁盘创建 mcp/ 目录');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('7. create-project-brain.mjs --engine unity --legacy --proto-sandbox 无侵入挂接模拟老项目且不改动既有文件', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ft-skill-unity-legacy-'));
+  try {
+    const projectDir = path.join(tmpDir, 'LegacyUnity');
+    const playerScriptPath = path.join(projectDir, 'Assets', 'Scripts', 'Player.cs');
+    const versionFilePath = path.join(projectDir, 'ProjectSettings', 'ProjectVersion.txt');
+    const origPlayerContent = 'using UnityEngine;\npublic class Player : MonoBehaviour { public int Hp = 100; }\n';
+    const origVersionContent = 'm_EditorVersion: 2022.3.42f1\n';
+
+    fs.mkdirSync(path.dirname(playerScriptPath), { recursive: true });
+    fs.mkdirSync(path.dirname(versionFilePath), { recursive: true });
+    fs.writeFileSync(playerScriptPath, origPlayerContent, 'utf8');
+    fs.writeFileSync(versionFilePath, origVersionContent, 'utf8');
+
+    const out = execFileSync(
+      process.execPath,
+      [
+        path.join(scriptsDir, 'create-project-brain.mjs'),
+        '--target',
+        tmpDir,
+        '--project',
+        'LegacyUnity',
+        '--engine',
+        'unity',
+        '--legacy',
+        '--proto-sandbox',
+      ],
+      { encoding: 'utf8' }
+    );
+    const json = JSON.parse(out);
+    assert.equal(json.engine, 'unity');
+    assert.equal(json.legacy, true);
+    assert.equal(json.protoSandbox, true);
+
+    const embDir = path.join(projectDir, 'SimpleFileBrain');
+    const profilePath = path.join(embDir, 'ProjectProfile.md');
+    assert.equal(fs.existsSync(profilePath), true, '必须生成 ProjectProfile.md');
+    assert.equal(fs.existsSync(path.join(embDir, '.git')), false, '严禁在内嵌大脑内创建嵌套 .git');
+    assert.equal(fs.existsSync(path.join(projectDir, 'Assets', 'SimpleFileBrain')), false, 'Unity 严禁放进 Assets/');
+
+    const profileMd = fs.readFileSync(profilePath, 'utf8');
+    assert.ok(profileMd.includes('SimpleMCPBridge_Unity'));
+    assert.ok(profileMd.includes('http://127.0.0.1:45678/mcp-stream'));
+    assert.ok(profileMd.includes('Assets/'));
+    assert.ok(profileMd.includes('Minimal Diff'));
+    assert.ok(profileMd.includes('prototypes/threejs-*'));
+    assert.ok(profileMd.includes('.unity'));
+    assert.ok(profileMd.includes('.prefab'));
+
+    const devSyncMd = fs.readFileSync(path.join(embDir, 'Human_AI_Sync_Info', 'Agent同步状态-研发.md'), 'utf8');
+    assert.ok(devSyncMd.includes('Unity'));
+    assert.equal(devSyncMd.includes('startGame.bat'), false, 'Unity 项目研发职责不应硬编码 WebGL2 startGame.bat');
+
+    // 老项目既有文件必须逐字节纹丝不动
+    assert.equal(fs.readFileSync(playerScriptPath, 'utf8'), origPlayerContent);
+    assert.equal(fs.readFileSync(versionFilePath, 'utf8'), origVersionContent);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('8. create-project-brain.mjs --engine godot --legacy 自动生成 .gdignore 与 Godot Bridge 指引', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ft-skill-godot-legacy-'));
+  try {
+    const out = execFileSync(
+      process.execPath,
+      [
+        path.join(scriptsDir, 'create-project-brain.mjs'),
+        '--target',
+        tmpDir,
+        '--project',
+        'LegacyGodot',
+        '--engine',
+        'godot',
+        '--legacy',
+      ],
+      { encoding: 'utf8' }
+    );
+    const json = JSON.parse(out);
+    assert.equal(json.engine, 'godot');
+    assert.equal(json.legacy, true);
+
+    const embDir = path.join(tmpDir, 'LegacyGodot', 'SimpleFileBrain');
+    const gdignorePath = path.join(embDir, '.gdignore');
+    assert.equal(fs.existsSync(gdignorePath), true, 'Godot 项目必须自动生成 SimpleFileBrain/.gdignore');
+    assert.equal(fs.existsSync(path.join(embDir, '.git')), false);
+
+    const profileMd = fs.readFileSync(path.join(embDir, 'ProjectProfile.md'), 'utf8');
+    assert.ok(profileMd.includes('SimpleMCPBridge_Godot'));
+    assert.ok(profileMd.includes('.gdignore'));
+    assert.ok(profileMd.includes('.tscn'));
+    assert.ok(profileMd.includes('http://127.0.0.1:45678/mcp-stream'));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('9. bootstrap-studio.mjs 支持多引擎分派、--mcp-bridges all、--skip-threejs-core 且全包对外文档零旧术语残留', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ft-skill-multi-engine-'));
+  try {
+    const out = execFileSync(
+      process.execPath,
+      [
+        path.join(scriptsDir, 'bootstrap-studio.mjs'),
+        '--target',
+        tmpDir,
+        '--studio',
+        'MultiStudio',
+        '--engines',
+        'unity,threejs',
+        '--games',
+        'LegacyGame:unity,ProtoGame:threejs',
+        '--mcp-bridges',
+        'all',
+        '--skip-threejs-core',
+        '--skip-clone',
+      ],
+      { encoding: 'utf8' }
+    );
+    const json = JSON.parse(out);
+    assert.equal(json.studio, 'MultiStudio');
+    assert.equal(json.skipThreejsCore, true);
+    assert.deepEqual(json.engines, ['unity', 'threejs']);
+
+    // 按游戏分引擎生成 ProjectProfile.md
+    const legacyProfile = fs.readFileSync(
+      path.join(tmpDir, 'LegacyGame', 'SimpleFileBrain', 'ProjectProfile.md'),
+      'utf8'
+    );
+    assert.ok(legacyProfile.includes('`unity`'));
+    assert.ok(legacyProfile.includes('SimpleMCPBridge_Unity'));
+
+    const protoProfile = fs.readFileSync(
+      path.join(tmpDir, 'ProtoGame', 'SimpleFileBrain', 'ProjectProfile.md'),
+      'utf8'
+    );
+    assert.ok(protoProfile.includes('`threejs`'));
+
+    // 规划 <root>/mcp/ 同级全部 Bridge
+    assert.ok(json.mcpSetup);
+    assert.equal(json.mcpSetup.mcpDir, path.join(tmpDir, 'mcp'));
+    assert.equal(json.mcpSetup.siblingLayoutVerified, true);
+    assert.equal(json.mcpSetup.noFakeConfigGenerated, true);
+    assert.deepEqual(json.mcpSetup.plannedRepos, [
+      'SimpleMCPServer',
+      'SimpleMCPBridge_Unity',
+      'SimpleMCPBridge_Godot',
+    ]);
+
+    // --skip-threejs-core 不克隆也不创建 FTEngine / FTCommonTools
+    assert.equal(fs.existsSync(path.join(tmpDir, 'FTEngine')), false);
+    assert.equal(fs.existsSync(path.join(tmpDir, 'FTCommonTools')), false);
+
+    // 架构与资源文档体现 mcp/ 同级布局
+    const archTxt = fs.readFileSync(path.join(tmpDir, 'SimpleFileBrain', '工作室工程目录架构.txt'), 'utf8');
+    assert.ok(archTxt.includes('mcp/'));
+    assert.ok(archTxt.includes('SimpleMCPServer'));
+    const resMd = fs.readFileSync(path.join(tmpDir, 'SimpleFileBrain', '常用资源.md'), 'utf8');
+    assert.ok(resMd.includes('setup-mcp-and-bridges.mjs'));
+    assert.ok(resMd.includes('SimpleMCPBridge_Unity'));
+
+    // 全包对外文档与脚本零旧术语残留检查
+    const skillRoot = path.dirname(scriptsDir);
+    const forbiddenTerm = new RegExp(`\\b${['M', 'o', 'E'].join('')}\\b`, 'i');
+    const filesToAudit = [
+      path.join(skillRoot, 'SKILL.md'),
+      path.join(skillRoot, 'README_cn.md'),
+      path.join(skillRoot, 'README.md'),
+      path.join(skillRoot, 'references', 'ft-federated-studio.md'),
+      ...fs
+        .readdirSync(scriptsDir)
+        .filter((f) => f.endsWith('.mjs'))
+        .map((f) => path.join(scriptsDir, f)),
+    ];
+    for (const filePath of filesToAudit) {
+      const content = fs.readFileSync(filePath, 'utf8');
+      assert.equal(
+        forbiddenTerm.test(content),
+        false,
+        `检测到未清理的旧术语残留：${path.relative(skillRoot, filePath)}`
+      );
+    }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

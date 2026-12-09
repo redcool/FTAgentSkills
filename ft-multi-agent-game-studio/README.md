@@ -1,6 +1,6 @@
-# FT Multi-Agent Game Studio (`ft-multi-agent-game-studio` `v1.1.0.1`)
+# FT Multi-Agent Game Studio (`ft-multi-agent-game-studio` `v1.2.0.0`)
 
-> A lean, production-tested Agent Skill & zero-dependency full-stack bootstrap toolkit for launching an **FT Federated Multi-Agent Game Studio** inside **one single root directory `<studio_root>`**: native OS preflight & batch install (`preflight-env.ps1` / `.sh`), `dsh` & `agy` CLI login guidance, single-root `dsh-remote` AG Web console wiring (`setup-dsh-and-remote.mjs`), 6-seat core `SimpleFileBrain/`, and embedded `<Project>/SimpleFileBrain/` project brains (zero nested `.git`).
+> A lean, production-tested Agent Skill & zero-dependency full-stack bootstrap toolkit for launching an **FT Federated Multi-Agent Game Studio** inside **one single root directory `<studio_root>`**: native OS preflight & batch install (`preflight-env.ps1` / `.sh`), `dsh` & `agy` CLI login guidance, single-root `dsh-remote` AG Web console wiring (`setup-dsh-and-remote.mjs`), sibling **`SimpleMCPServer` & multi-engine Bridges** under `<studio_root>/mcp/` (`setup-mcp-and-bridges.mjs`), 6-seat core `SimpleFileBrain/`, and embedded `<Project>/SimpleFileBrain/` project brains supporting **Unity / Unreal Engine / Godot legacy project maintenance** and **Three.js gameplay prototype sandboxes** (zero nested `.git`).
 
 [中文文档](./README_cn.md) · [Skill Runbook](./SKILL.md)
 
@@ -11,12 +11,18 @@
 | Directory / Tool | GitHub Repository | Description | Default Behavior |
 | --- | --- | --- | --- |
 | `dsh-remote` | https://github.com/redcool/dsh-remote-ngrok.git | Single-root AG Web Console (`/ag`), Hub (`/hub`), Inbox Bus & Multi-Project Auto-Driver | Assembled into `<studio_root>/dsh-remote/` by `setup-dsh-and-remote.mjs` |
-| `FTEngine` | https://github.com/redcool/FTEngine.git | L3 modular Three.js (WebGL2 / WebGPU) engine components | Cloned by default |
-| `FTCommonTools` | https://github.com/redcool/FTCommonTools.git | L1 / L2 pure logic modules, asset pipelines, `SimpleFileBrain/` bundle exclusion & 5-repo gate | Cloned by default |
+| `mcp/SimpleMCPServer` | https://github.com/redcool/SimpleMCPServer.git | Multi-engine MCP Hub (`http://127.0.0.1:45678/mcp-stream`; built-in `unreal5/` `MCPUnrealBridge` & `src/blender/`) | Assembled into `<studio_root>/mcp/` by `setup-mcp-and-bridges.mjs` (`--mcp-bridges auto\|all`) |
+| `mcp/SimpleMCPBridge_Unity` | https://github.com/redcool/SimpleMCPBridge_Unity.git | Unity Editor UPM Bridge (strict sibling `../SimpleMCPBridge_Unity`) | Cloned when `--bridges` / `--engines` includes `unity` or `all` |
+| `mcp/SimpleMCPBridge_Godot` | https://github.com/redcool/SimpleMCPBridge_Godot.git | Godot 4 `addons/` Bridge (strict sibling `../SimpleMCPBridge_Godot`) | Cloned when `--bridges` / `--engines` includes `godot` or `all` |
+| `mcp/SimpleAIBrain` | https://github.com/redcool/SimpleAIBrain.git | Optional memory plugin (strict sibling `../SimpleAIBrain`) | Opt-in via `--with-aibrain` |
+| `FTEngine` | https://github.com/redcool/FTEngine.git | L3 modular Three.js (WebGL2 / WebGPU) engine components | Cloned by default (`--skip-threejs-core` to skip) |
+| `FTCommonTools` | https://github.com/redcool/FTCommonTools.git | L1 / L2 pure logic modules, asset pipelines, `SimpleFileBrain/` bundle exclusion & 5-repo gate | Cloned by default (`--skip-threejs-core` to skip) |
 | `FTAgentSkills` | https://github.com/redcool/FTAgentSkills.git | Studio workflow & specialized Agent Skills repository | Optional clone / `~/.agents/skills/` |
 | `Forma` | https://github.com/wrong-nebula/forma.git | Rust headless hard-surface 3D CLI/MCP (`GPL-3.0`: **offline `.glb` production by `AssetDev` only — NEVER embed in runtime!**) | Opt-in shallow clone (`--with-forma`) |
 | `opengame` | https://github.com/nexu-io/opengame.git | OpenGame template & playtest platform (large repo) | **Skipped by default**; pass `--with-opengame` after human confirmation |
 | `dsh` | https://github.com/deepseek-ai/deepseek-harness | DeepSeek Harness Agent runtime | Detected in Step 1; human installs & signs in |
+
+*(Unreal Engine 5 `MCPUnrealBridge` ships built-in inside `mcp/SimpleMCPServer/unreal5/` with zero extra remote clone; Blender uses external `uvx blender-mcp` + Blender Add-on on port `9876` with `mcp/SimpleMCPServer/src/blender/`.)*
 
 ---
 
@@ -33,13 +39,19 @@
 │   ├── MemoryArchive/                # Tier-2 daily snapshots + Tier-3 weekly digests
 │   └── ProjectManager / EngineDev / AssetDev / WorldLore
 ├── dsh-remote/                       # Single-root remote gateway & AG Web console (config.json losslessly merged)
-├── FTEngine/                         # https://github.com/redcool/FTEngine.git
-├── FTCommonTools/                    # https://github.com/redcool/FTCommonTools.git
+├── mcp/                              # Multi-engine MCP sibling assembly (honors ../SimpleMCPBridge_* & keeps root clean)
+│   ├── SimpleMCPServer/              # Streamable HTTP http://127.0.0.1:45678/mcp-stream (built-in unreal5/ & src/blender/)
+│   ├── SimpleMCPBridge_Unity/        # Unity UPM Bridge (sibling ../SimpleMCPBridge_Unity)
+│   ├── SimpleMCPBridge_Godot/        # Godot 4 addons/ Bridge (sibling ../SimpleMCPBridge_Godot)
+│   └── SimpleAIBrain/                # (Optional --with-aibrain) sibling ../SimpleAIBrain
+├── FTEngine/                         # https://github.com/redcool/FTEngine.git (--skip-threejs-core to skip)
+├── FTCommonTools/                    # https://github.com/redcool/FTCommonTools.git (--skip-threejs-core to skip)
 ├── SharedAssets/                     # Local-only shared asset pool (NEVER a Git repo)
 ├── Forma/                            # (Optional --with-forma) GPL-3.0 offline-only 3D generator
 ├── opengame/                         # (Optional --with-opengame) Large repo, skipped by default
-└── <GameA>/                          # Independent L4 game repository
-    └── SimpleFileBrain/              # Embedded 5-seat brain (PM_Ops / Designer / Art / Dev / QA; ZERO nested .git)
+└── <GameA>/                          # Independent game repository (Three.js / Unity / UE / Godot / Hybrid)
+    ├── prototypes/threejs-*/         # (Optional --proto-sandbox) Rapid gameplay prototype sandbox
+    └── SimpleFileBrain/              # Embedded 5-seat brain (ProjectProfile.md + 5 seats; Godot .gdignore; ZERO nested .git)
 ```
 
 ---
@@ -49,9 +61,11 @@
 - `scripts/preflight-env.ps1`: **Step 0 Windows native preflight & batch install** (PS 5.1 & 7+, `Git` / `Node >=20` / `Python >=3.10` / `FFmpeg` / Windows-default `TortoiseGit` with `-SkipTortoiseGit`, registry `Machine + User PATH` reload, `-DryRun`, `-Json`).
 - `scripts/preflight-env.sh`: **Step 0 macOS/Linux native preflight & batch install** (pure `LF`, auto-skips `TortoiseGit` as Windows-only GUI, supports `brew` / `apt-get` / `dnf`, `--dry-run`, `--json`).
 - `scripts/setup-dsh-and-remote.mjs`: **Step 1 + Step 2 setup** — detects `dsh` & `agy` CLI login readiness (`humanActionRequired` pause list), clones `<studio_root>/dsh-remote/`, runs `npm install` only if needed, losslessly merges `config.json`, and prints AG Web URLs.
-- `scripts/bootstrap-studio.mjs`: **Step 2 bootstrap** — builds FT Federated 6-seat core `SimpleFileBrain/`, clones `FTEngine` & `FTCommonTools` (optional `--with-forma` / `--with-opengame`), creates local `SharedAssets/`, and generates embedded `<Game>/SimpleFileBrain/` for every game in `--games`.
-- `scripts/create-project-brain.mjs`, `scripts/spawn-studio-sessions.mjs`, `scripts/notify-agent.mjs`, `scripts/archive-daily-memory.mjs`, `scripts/create-meeting.mjs`, `scripts/create-worklist.mjs`.
-- `scripts/studio-scripts.test.mjs`: Zero-dependency `node:test` verification suite.
+- `scripts/setup-mcp-and-bridges.mjs`: **Multi-engine MCP sibling assembly** — installs `SimpleMCPServer` + `SimpleMCPBridge_Unity` / `SimpleMCPBridge_Godot` (optional `SimpleAIBrain`) as flat siblings under `<studio_root>/mcp/` via `--bridges auto|all|none|<csv>`, outputting `http://127.0.0.1:45678/mcp-stream` and UE5/Blender guides without generating fake secrets.
+- `scripts/bootstrap-studio.mjs`: **Step 2 bootstrap** — builds FT Federated 6-seat core `SimpleFileBrain/`, wires `<studio_root>/mcp/` according to `--engines` / `--mcp-bridges`, clones `FTEngine` & `FTCommonTools` (optional `--skip-threejs-core`, `--with-forma`, `--with-opengame`), creates local `SharedAssets/`, and generates per-engine embedded `<Game>/SimpleFileBrain/` for every game in `--games Name[:engine]`.
+- `scripts/create-project-brain.mjs`: Non-destructively attaches `<Project>/SimpleFileBrain/` (`ProjectProfile.md` + 5 seats + auto `.gdignore` for Godot) to new or legacy `threejs|unity|ue|godot|hybrid` repos (`--legacy`, `--proto-sandbox`; zero nested `.git`).
+- `scripts/spawn-studio-sessions.mjs`, `scripts/notify-agent.mjs`, `scripts/archive-daily-memory.mjs`, `scripts/create-meeting.mjs`, `scripts/create-worklist.mjs`.
+- `scripts/studio-scripts.test.mjs`: Zero-dependency `node:test` verification suite (9+ tests).
 
 ---
 
@@ -71,16 +85,28 @@ bash ./scripts/preflight-env.sh --install
 # Step 1: Check dsh & agy CLI login readiness (pause if needsHumanPause=true)
 node ./scripts/setup-dsh-and-remote.mjs --target ./my_studio --dry-run --json
 
-# Step 2: Single-root dsh-remote + FT Federated studio & embedded project brains
+# Step 2: Single-root dsh-remote + multi-engine MCP siblings + FT Federated studio & embedded brains
 node ./scripts/setup-dsh-and-remote.mjs --target ./my_studio --port 3200
-node ./scripts/bootstrap-studio.mjs --target ./my_studio --studio MyStudio --games GameA,GameB --init-git
+node ./scripts/bootstrap-studio.mjs --target ./my_studio --studio MyStudio \
+  --engines unity,threejs --games LegacyUnity:unity,ProtoWeb:threejs --mcp-bridges all --init-git
+
+# Or attach an embedded brain non-destructively to an existing Unity / UE / Godot legacy project
+node ./scripts/create-project-brain.mjs --target ./my_studio --project LegacyUnity --engine unity --legacy --proto-sandbox
+node ./scripts/create-project-brain.mjs --target ./my_studio --project LegacyGodot --engine godot --legacy
+node ./scripts/setup-mcp-and-bridges.mjs --target ./my_studio --bridges all --dry-run --json
 
 # Step 3: Batch-spawn role sessions & open http://127.0.0.1:3200/ag
 node ./scripts/spawn-studio-sessions.mjs --target ./my_studio
-node ./scripts/spawn-studio-sessions.mjs --target ./my_studio --project GameA
+node ./scripts/spawn-studio-sessions.mjs --target ./my_studio --project LegacyUnity
 ```
 
-### Verify Bundled Scripts
+## 🛡️ Multi-Engine Guardrails & Governance Loops (`v1.2.0.0`)
+
+- **Engine Directory & Binary Asset Guardrails**: Never place `SimpleFileBrain/` inside Unity `Assets/` or UE `Content/`; Godot automatically gets `<Project>/SimpleFileBrain/.gdignore`. Never blind-edit `.unity`, `.prefab`, `.asset`, `.uasset`, `.umap`, or `.tscn` as raw text — always go through `SimpleMCPServer` + Bridge or Editor scripts.
+- **Legacy Minimal Diff + Three.js Prototype Sandbox**: `--legacy` enforces repro-test-first minimal diffs; `--proto-sandbox` pairs `prototypes/threejs-*` for rapid gameplay exploration before engine porting.
+- **Ticket v3.1 & Self-Playtesting Loop**: Every completed ticket includes a `[0-100]` self-review + `Next Plan` for `PM_Ops` 3-step post-acceptance continuation; each playable milestone runs an automated/scripted QA + Designer + Art self-playtest defect loop before human review.
+
+### Verify Bundled Scripts (9+ Zero-Dependency Tests)
 
 ```bash
 node --test ./scripts/studio-scripts.test.mjs

@@ -27,6 +27,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { runMcpSetup } from './setup-mcp-and-bridges.mjs';
 
 export const STUDIO_GITHUB_REPOSITORIES = Object.freeze({
   FTEngine: {
@@ -53,6 +54,30 @@ export const STUDIO_GITHUB_REPOSITORIES = Object.freeze({
     cloneByDefault: false,
     description: '远程手机/Web 总控网关（/hub、/ag、文件记忆交接、工单总线与自治驱动器）',
   },
+  SimpleMCPServer: {
+    directoryName: 'mcp/SimpleMCPServer',
+    url: 'https://github.com/redcool/SimpleMCPServer.git',
+    cloneByDefault: false,
+    description: '多引擎 MCP Hub（Streamable HTTP http://127.0.0.1:45678/mcp-stream；内置 unreal5/ MCPUnrealBridge 与 src/blender/）',
+  },
+  SimpleMCPBridge_Unity: {
+    directoryName: 'mcp/SimpleMCPBridge_Unity',
+    url: 'https://github.com/redcool/SimpleMCPBridge_Unity.git',
+    cloneByDefault: false,
+    description: 'Unity 编辑器 Bridge（UPM 包，须与 SimpleMCPServer 同级平铺在 mcp/ 下）',
+  },
+  SimpleMCPBridge_Godot: {
+    directoryName: 'mcp/SimpleMCPBridge_Godot',
+    url: 'https://github.com/redcool/SimpleMCPBridge_Godot.git',
+    cloneByDefault: false,
+    description: 'Godot 4 编辑器 Bridge（addons/ 插件，须与 SimpleMCPServer 同级平铺在 mcp/ 下）',
+  },
+  SimpleAIBrain: {
+    directoryName: 'mcp/SimpleAIBrain',
+    url: 'https://github.com/redcool/SimpleAIBrain.git',
+    cloneByDefault: false,
+    description: '可选 SimpleAIBrain 记忆插件（须与 SimpleMCPServer 同级平铺在 mcp/ 下）',
+  },
   Forma: {
     directoryName: 'Forma',
     url: 'https://github.com/wrong-nebula/forma.git',
@@ -66,10 +91,10 @@ export const STUDIO_GITHUB_REPOSITORIES = Object.freeze({
     description: 'OpenGame 模板与试玩平台基座（包体较大，默认不自动下载，待用户确认后下载或自行 pull）',
   },
   SimpleMCPServerDocs: {
-    directoryName: 'SimpleMCPServer',
+    directoryName: 'mcp/SimpleMCPServer',
     url: 'https://github.com/redcool/SimpleMCPServer',
     cloneByDefault: false,
-    description: 'docsRules 工程与工作纪律上游参考仓库（规则已随本技能内置模板拷贝）',
+    description: 'docsRules 工程纪律与多引擎 MCP Hub 上游参考仓库（兼容旧别名）',
   },
 });
 
@@ -77,11 +102,26 @@ const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const skillRootDirectory = path.resolve(scriptDirectory, '..');
 const templateBrainDirectory = path.join(skillRootDirectory, 'templates', 'SimpleFileBrain');
 
+function normalizeEngineToken(raw) {
+  const s = String(raw || 'threejs').trim().toLowerCase();
+  if (!s || s === 'three' || s === 'three.js' || s === 'web') return 'threejs';
+  if (s === 'unreal' || s === 'ue5' || s === 'unreal5') return 'ue';
+  if (s === 'godot4') return 'godot';
+  return s;
+}
+
 function parseArguments(argv) {
   const parsed = {
     targetDirectory: '',
     studioName: 'FTStudio',
+    rawGames: [],
     games: [],
+    gameSpecs: [],
+    engines: ['threejs'],
+    mcpBridges: 'auto',
+    withMcp: false,
+    withAiBrain: false,
+    skipThreejsCore: false,
     withForma: false,
     withOpengame: false,
     withWorldWriter: true,
@@ -101,8 +141,24 @@ function parseArguments(argv) {
     } else if (token === '--studio' && argv[index + 1]) {
       parsed.studioName = argv[index + 1].trim();
       index += 1;
+    } else if (token === '--engines' && argv[index + 1]) {
+      const list = argv[index + 1]
+        .split(',')
+        .map((x) => normalizeEngineToken(x))
+        .filter(Boolean);
+      if (list.length > 0) parsed.engines = list;
+      index += 1;
+    } else if (token === '--mcp-bridges' && argv[index + 1]) {
+      parsed.mcpBridges = argv[index + 1].trim();
+      index += 1;
+    } else if (token === '--with-mcp') {
+      parsed.withMcp = true;
+    } else if (token === '--with-aibrain') {
+      parsed.withAiBrain = true;
+    } else if (token === '--skip-threejs-core') {
+      parsed.skipThreejsCore = true;
     } else if (token === '--games' && argv[index + 1]) {
-      parsed.games = argv[index + 1]
+      parsed.rawGames = argv[index + 1]
         .split(',')
         .map((entry) => entry.trim())
         .filter((entry) => entry.length > 0 && entry.toLowerCase() !== 'none');
@@ -127,6 +183,19 @@ function parseArguments(argv) {
       parsed.dryRun = true;
     }
   }
+
+  const defaultEngine = parsed.engines[0] || 'threejs';
+  parsed.gameSpecs = parsed.rawGames.map((entry) => {
+    const colonIdx = entry.indexOf(':');
+    if (colonIdx > 0) {
+      return {
+        id: entry.slice(0, colonIdx).trim(),
+        engine: normalizeEngineToken(entry.slice(colonIdx + 1)),
+      };
+    }
+    return { id: entry, engine: defaultEngine };
+  });
+  parsed.games = parsed.gameSpecs.map((g) => g.id);
 
   if (!parsed.targetDirectory) {
     throw new Error('缺少必填参数：--target <新工作室根目录>');
@@ -265,9 +334,12 @@ function buildHumanSharedInfoTxt(studioName) {
 - FTEngine（L3 宽基组件化引擎构件）：${STUDIO_GITHUB_REPOSITORIES.FTEngine.url}
 - FTAgentSkills（工作室 Agent 技能包集合）：${STUDIO_GITHUB_REPOSITORIES.FTAgentSkills.url}
 - dsh-remote（手机/Web 远程总控、工单总线与自治驱动网关）：${STUDIO_GITHUB_REPOSITORIES.dshRemote.url}
+- SimpleMCPServer（多引擎 MCP Hub，部署于 ./mcp/SimpleMCPServer/，内置 unreal5/ 与 src/blender/）：${STUDIO_GITHUB_REPOSITORIES.SimpleMCPServer.url}
+- SimpleMCPBridge_Unity（Unity UPM Bridge，强制同级 ./mcp/SimpleMCPBridge_Unity/）：${STUDIO_GITHUB_REPOSITORIES.SimpleMCPBridge_Unity.url}
+- SimpleMCPBridge_Godot（Godot addons Bridge，强制同级 ./mcp/SimpleMCPBridge_Godot/）：${STUDIO_GITHUB_REPOSITORIES.SimpleMCPBridge_Godot.url}
+- SimpleAIBrain（可选记忆插件，强制同级 ./mcp/SimpleAIBrain/）：${STUDIO_GITHUB_REPOSITORIES.SimpleAIBrain.url}
 - Forma（Rust 无头硬表面建模，GPL-3.0 仅离线产出 .glb，严禁进运行期）：${STUDIO_GITHUB_REPOSITORIES.Forma.url}
 - opengame（模板与试玩基座，包体较大默认按需下载）：${STUDIO_GITHUB_REPOSITORIES.opengame.url}
-- docsRules 上游参考：${STUDIO_GITHUB_REPOSITORIES.SimpleMCPServerDocs.url}
 
 ## 2 本地商业/共享资源信息（严禁提交公开 Git 仓库）
 - 本工作区共享资产池：./SharedAssets（由 AssetDev 独占写入，各游戏只读挂载）
@@ -275,16 +347,16 @@ function buildHumanSharedInfoTxt(studioName) {
 `;
 }
 
-function buildHumanArchitectureTxt(studioName, games, withWorldWriter, withGameDesigner, withQa) {
+function buildHumanArchitectureTxt(studioName, gameSpecs, withWorldWriter, withGameDesigner, withQa, engines = ['threejs']) {
   const gameSection =
-    games.length > 0
-      ? games
+    gameSpecs.length > 0
+      ? gameSpecs
           .map(
-            (gameId) =>
-              `## ${gameId}\n    内嵌项目大脑: ${gameId}/SimpleFileBrain/（5 席标准编组：PM_Ops_${gameId} / Designer_${gameId} / Art_${gameId} / Dev_${gameId} / QA_${gameId}；严禁嵌套 .git，仅 PM_Ops_${gameId} 对接中台 PM_Ops）`
+            (g) =>
+              `## ${g.id}（引擎：${g.engine}）\n    内嵌项目大脑: ${g.id}/SimpleFileBrain/（含 ProjectProfile.md + 5 席标准编组：PM_Ops_${g.id} / Designer_${g.id} / Art_${g.id} / Dev_${g.id} / QA_${g.id}；严禁嵌套 .git，仅 PM_Ops_${g.id} 对接中台 PM_Ops）`
           )
           .join('\n')
-      : '## （待新建游戏项目时通过 create-project-brain.mjs 补充 <Game>/SimpleFileBrain/）';
+      : '## （待新建或挂接既有老项目时通过 create-project-brain.mjs 补充 <Game>/SimpleFileBrain/）';
 
   const extraLines = [
     withWorldWriter ? '\n    WorldLore：世界观与小说正典目录（WorldWriter 维护）' : '',
@@ -292,24 +364,32 @@ function buildHumanArchitectureTxt(studioName, games, withWorldWriter, withGameD
     withQa ? '\n    QA：独立测试报告、刁钻用例与发行检查表目录（QA 维护）' : '',
   ].join('');
 
-  return `# ${studioName} 工作室工程目录架构（FT 联邦架构 · 单根目录 + 项目内嵌大脑）
+  return `# ${studioName} 工作室工程目录架构（FT 联邦架构 v1.2.0.0 · 多引擎支持 + 单根目录 + 项目内嵌大脑）
 
 # 主工作目录（全工作室唯一根目录 <studio_root>）:
-    所有核心仓、中台大脑、dsh-remote 与子项目均收敛于同一根目录，全部文档与脚本使用相对路径，便于整体迁移。
+    已声明目标引擎：${engines.join(', ')}
+    所有核心仓、中台大脑、dsh-remote、mcp/ 与各引擎项目均收敛于同一根目录，全部文档与脚本使用相对路径，便于整体迁移。
 
 # 远程总控与 AG Web 网关
 dsh-remote
     ${STUDIO_GITHUB_REPOSITORIES.dshRemote.url}
     单根目录部署于 ./dsh-remote/（由 setup-dsh-and-remote.mjs 自动装配与合并 config.json，提供 /ag 与 /hub）
 
-# 引擎与基础模块相关
+# 多引擎 MCP Hub 与同级 Bridge（统一收口于 ./mcp/，满足 ../SimpleMCPBridge_* 同级约定且防误扫成游戏项目）
+mcp/
+    SimpleMCPServer/          ${STUDIO_GITHUB_REPOSITORIES.SimpleMCPServer.url}（Streamable HTTP 45678；内置 unreal5/ 与 src/blender/）
+    SimpleMCPBridge_Unity/    ${STUDIO_GITHUB_REPOSITORIES.SimpleMCPBridge_Unity.url}（Unity UPM Bridge）
+    SimpleMCPBridge_Godot/    ${STUDIO_GITHUB_REPOSITORIES.SimpleMCPBridge_Godot.url}（Godot addons/ Bridge）
+    SimpleAIBrain/            ${STUDIO_GITHUB_REPOSITORIES.SimpleAIBrain.url}（可选 --with-aibrain）
+
+# Three.js 原型与公共工具模块（纯 Unity/UE/Godot 工作室可传 --skip-threejs-core 跳过）
 FTCommonTools
     ${STUDIO_GITHUB_REPOSITORIES.FTCommonTools.url}
-    L1/L2 独立零耦合基础模块、打包排除 SimpleFileBrain/ 与 5 仓门禁工具链
+    L1/L2 独立零耦合基础模块、打包排除 SimpleFileBrain/ 与多仓门禁工具链
 
 FTEngine
     ${STUDIO_GITHUB_REPOSITORIES.FTEngine.url}
-    L3 宽基 Three.js（WebGL2 / WebGPU）组件化引擎构件库
+    L3 宽基 Three.js（WebGL2 / WebGPU）组件化引擎构件库（兼作高风险玩法突破原型沙盒底座）
 
 Forma（可选 --with-forma，GPL-3.0 仅限 AssetDev 离线生成 .glb，严禁进入运行期）
     ${STUDIO_GITHUB_REPOSITORIES.Forma.url}
@@ -328,7 +408,7 @@ SimpleFileBrain
     Human_AI_Sync_Info：中台各角色同步状态档案
     ProjectManager / EngineDev / AssetDev / WorldLore：中台专题文档${extraLines}
 
-# 游戏项目信息（内嵌 <Game>/SimpleFileBrain/）
+# 游戏项目信息（内嵌 <Game>/SimpleFileBrain/ + ProjectProfile.md）
 ${gameSection}
 `;
 }
@@ -340,19 +420,23 @@ function buildCommonResourcesMarkdown() {
 
 | 目录名 | GitHub 仓库地址 | 用途说明 | 下载策略 |
 | --- | --- | --- | --- |
-| \`FTEngine\` | ${STUDIO_GITHUB_REPOSITORIES.FTEngine.url} | L3 宽基 Three.js 组件化引擎构件库 | 默认克隆 |
-| \`FTCommonTools\` | ${STUDIO_GITHUB_REPOSITORIES.FTCommonTools.url} | L1/L2 零耦合模块与离线资产管线 | 默认克隆 |
+| \`FTEngine\` | ${STUDIO_GITHUB_REPOSITORIES.FTEngine.url} | L3 宽基 Three.js 组件化引擎构件库（含玩法突破原型沙盒底座） | 默认克隆（纯 Unity/UE/Godot 可传 \`--skip-threejs-core\` 跳过） |
+| \`FTCommonTools\` | ${STUDIO_GITHUB_REPOSITORIES.FTCommonTools.url} | L1/L2 零耦合模块与离线资产管线 | 默认克隆（可传 \`--skip-threejs-core\` 跳过） |
 | \`FTAgentSkills\` | ${STUDIO_GITHUB_REPOSITORIES.FTAgentSkills.url} | 工作室流程与专项 Agent 技能包集合 | 按需克隆 |
 | \`dsh-remote\` | ${STUDIO_GITHUB_REPOSITORIES.dshRemote.url} | 远程管理网关（\`/hub\` \`/ag\` 工单总线、项目内嵌大脑扫描与自治驱动器） | 单根目录 \`./dsh-remote/\`（由 \`setup-dsh-and-remote.mjs\` 自动装配） |
+| \`mcp/SimpleMCPServer\` | ${STUDIO_GITHUB_REPOSITORIES.SimpleMCPServer.url} | 多引擎 MCP Hub（\`http://127.0.0.1:45678/mcp-stream\`；内置 \`unreal5/\` 与 \`src/blender/\`） | 由 \`setup-mcp-and-bridges.mjs\` 按需/全量装配至 \`./mcp/\` |
+| \`mcp/SimpleMCPBridge_Unity\` | ${STUDIO_GITHUB_REPOSITORIES.SimpleMCPBridge_Unity.url} | Unity 编辑器 UPM Bridge（与 \`SimpleMCPServer\` 强制同级） | \`--bridges unity\` 或 \`--bridges all\` 自动装配 |
+| \`mcp/SimpleMCPBridge_Godot\` | ${STUDIO_GITHUB_REPOSITORIES.SimpleMCPBridge_Godot.url} | Godot 4 \`addons/\` Bridge（与 \`SimpleMCPServer\` 强制同级） | \`--bridges godot\` 或 \`--bridges all\` 自动装配 |
+| \`mcp/SimpleAIBrain\` | ${STUDIO_GITHUB_REPOSITORIES.SimpleAIBrain.url} | 可选 SimpleAIBrain 记忆插件（与 \`SimpleMCPServer\` 强制同级） | 传 \`--with-aibrain\` 按需装配 |
 | \`Forma\` | ${STUDIO_GITHUB_REPOSITORIES.Forma.url} | Rust 无头硬表面建模（⚠️ \`GPL-3.0\`，**仅限 \`AssetDev\` 离线产出 \`.glb\`，严禁入运行期**） | 按需浅克隆（传 \`--with-forma\` 或 \`git clone --depth 1\`） |
 | \`opengame\` | ${STUDIO_GITHUB_REPOSITORIES.opengame.url} | OpenGame 游戏模板与试玩基座（包体较大） | **默认不下载**，确认后传 \`--with-opengame\` 或手动 \`git clone ${STUDIO_GITHUB_REPOSITORIES.opengame.url} opengame\` |
-| \`docsRules\` 上游 | ${STUDIO_GITHUB_REPOSITORIES.SimpleMCPServerDocs.url} | 全员工程与工作纪律上游参考（已随本技能内置模板拷贝） | 参考来源 |
 
 ## 常用免费工具与素材参考
 
 - 免费游戏素材：https://kenney.nl/assets 、https://freegamesprites.com/
 - 精灵堆叠 / AI 精灵工具：https://github.com/danielwh2/sprite-stacking 、https://github.com/0x0funky/agent-sprite-forge
 - 语音合成：https://github.com/breezeblue-ai/breeze-tts.git
+- Blender MCP：\`uvx blender-mcp\`（端口 \`9876\`，配合 \`mcp/SimpleMCPServer/src/blender/\`）
 
 ## 商业素材红线
 
@@ -531,10 +615,11 @@ async function runBootstrap() {
     path.join(root, 'SimpleFileBrain', '工作室工程目录架构.txt'),
     buildHumanArchitectureTxt(
       config.studioName,
-      config.games,
+      config.gameSpecs,
       config.withWorldWriter,
       config.withGameDesigner,
-      config.withQa
+      config.withQa,
+      config.engines
     ),
     config.dryRun,
     summary
@@ -657,29 +742,67 @@ async function runBootstrap() {
     }
   }
 
-  // 4. 核心引擎与公共工具仓库：FTEngine 与 FTCommonTools
-  for (const repoKey of ['FTEngine', 'FTCommonTools']) {
-    const repoSpec = STUDIO_GITHUB_REPOSITORIES[repoKey];
-    const repoPath = path.join(root, repoSpec.directoryName);
-    let cloned = false;
-    if (!config.skipClone) {
-      cloned = cloneRepositorySafe(repoSpec, repoPath, config.dryRun, summary);
-    } else {
+  // 4. 核心引擎与公共工具仓库：FTEngine 与 FTCommonTools（纯 Unity/UE/Godot 老项目工作室可传 --skip-threejs-core 跳过）
+  if (config.skipThreejsCore) {
+    for (const repoKey of ['FTEngine', 'FTCommonTools']) {
+      const repoSpec = STUDIO_GITHUB_REPOSITORIES[repoKey];
       summary.gitClones.push({
         name: repoSpec.directoryName,
         url: repoSpec.url,
-        status: 'skipped-by-flag',
+        status: 'skipped-threejs-core',
       });
     }
+  } else {
+    for (const repoKey of ['FTEngine', 'FTCommonTools']) {
+      const repoSpec = STUDIO_GITHUB_REPOSITORIES[repoKey];
+      const repoPath = path.join(root, repoSpec.directoryName);
+      let cloned = false;
+      if (!config.skipClone) {
+        cloned = cloneRepositorySafe(repoSpec, repoPath, config.dryRun, summary);
+      } else {
+        summary.gitClones.push({
+          name: repoSpec.directoryName,
+          url: repoSpec.url,
+          status: 'skipped-by-flag',
+        });
+      }
 
-    // 离线或跳过克隆时保留占位说明，方便后续手动克隆
-    if (!cloned) {
-      await writeSafeFile(
-        path.join(repoPath, 'README.md'),
-        `# ${repoSpec.directoryName}\n\n${repoSpec.description}\n\n## 拉取官方仓库\n\n\`\`\`bash\ngit clone ${repoSpec.url} ${repoSpec.directoryName}\n\`\`\`\n`,
-        config.dryRun,
-        summary
-      );
+      // 离线或跳过克隆时保留占位说明，方便后续手动克隆
+      if (!cloned) {
+        await writeSafeFile(
+          path.join(repoPath, 'README.md'),
+          `# ${repoSpec.directoryName}\n\n${repoSpec.description}\n\n## 拉取官方仓库\n\n\`\`\`bash\ngit clone ${repoSpec.url} ${repoSpec.directoryName}\n\`\`\`\n`,
+          config.dryRun,
+          summary
+        );
+      }
+    }
+  }
+
+  // 4.5 多引擎 MCP Hub 与同级 Bridge 装配（<studio_root>/mcp/）
+  const allEnginesForMcp = Array.from(
+    new Set([...config.engines, ...config.gameSpecs.map((g) => g.engine)])
+  );
+  const hasNonThreeEngine = allEnginesForMcp.some((e) =>
+    ['unity', 'ue', 'godot', 'blender', 'hybrid'].includes(e)
+  );
+  const rawBridgesLow = String(config.mcpBridges || 'auto').trim().toLowerCase();
+  let mcpSetup = null;
+  if (rawBridgesLow !== 'none') {
+    const shouldRunMcp =
+      rawBridgesLow !== 'auto' || hasNonThreeEngine || config.withMcp || config.withAiBrain;
+    if (shouldRunMcp) {
+      const effectiveBridges =
+        rawBridgesLow === 'auto' && !hasNonThreeEngine && config.withMcp ? 'all' : config.mcpBridges;
+      mcpSetup = await runMcpSetup({
+        targetDirectory: root,
+        bridges: effectiveBridges,
+        engines: allEnginesForMcp,
+        withAiBrain: config.withAiBrain,
+        skipClone: config.skipClone,
+        dryRun: config.dryRun,
+        json: true,
+      });
     }
   }
 
@@ -712,26 +835,38 @@ async function runBootstrap() {
     });
   }
 
-  // 6. 可选初始化各游戏项目仓库目录，并自动生成 FT 联邦项目内嵌大脑 <Game>/SimpleFileBrain/（5 席，严禁嵌套 .git）
+  // 6. 可选初始化各游戏项目仓库目录，并自动生成 FT 联邦项目内嵌大脑 <Game>/SimpleFileBrain/（5 席 + ProjectProfile.md，严禁嵌套 .git）
   const embeddedBrains = [];
   const createBrainScript = path.join(scriptDirectory, 'create-project-brain.mjs');
-  for (const gameId of config.games) {
+  for (const gameSpec of config.gameSpecs) {
+    const gameId = gameSpec.id;
+    const gameEngine = gameSpec.engine;
     const gameDirectory = path.join(root, gameId);
     await writeSafeFile(
       path.join(gameDirectory, 'README.md'),
-      `# ${gameId}\n\nL4 独立游戏项目仓库（内嵌大脑 \`${gameId}/SimpleFileBrain/\`）。只读复用 \`../FTCommonTools\`、\`../FTEngine\` 与 \`../SharedAssets\`，并在缺失本地商业资产时保持程序化回退。\n`,
+      `# ${gameId}\n\nL4 独立游戏项目仓库（引擎：\`${gameEngine}\` · 内嵌大脑 \`${gameId}/SimpleFileBrain/\` · 项目画像见 \`${gameId}/SimpleFileBrain/ProjectProfile.md\`）。\n`,
       config.dryRun,
       summary
     );
     await writeSafeFile(path.join(gameDirectory, '.gitignore'), buildGitignore(), config.dryRun, summary);
     if (existsSync(createBrainScript)) {
-      const brainArgs = [createBrainScript, '--target', root, '--project', gameId, '--label', gameId];
+      const brainArgs = [
+        createBrainScript,
+        '--target',
+        root,
+        '--project',
+        gameId,
+        '--label',
+        gameId,
+        '--engine',
+        gameEngine,
+      ];
       if (config.dryRun) brainArgs.push('--dry-run');
       const brainOut = execFileSync(process.execPath, brainArgs, { encoding: 'utf8' });
       try {
         embeddedBrains.push(JSON.parse(brainOut));
       } catch {
-        embeddedBrains.push({ project: gameId, brainRel: `${gameId}/SimpleFileBrain`, ok: true });
+        embeddedBrains.push({ project: gameId, engine: gameEngine, brainRel: `${gameId}/SimpleFileBrain`, ok: true });
       }
     }
     if (!config.dryRun) {
@@ -748,6 +883,11 @@ async function runBootstrap() {
         studio: config.studioName,
         targetDirectory: root,
         dryRun: config.dryRun,
+        engines: config.engines,
+        mcpBridges: config.mcpBridges,
+        skipThreejsCore: config.skipThreejsCore,
+        withMcp: config.withMcp,
+        withAiBrain: config.withAiBrain,
         withForma: config.withForma,
         withOpengame: config.withOpengame,
         withWorldWriter: config.withWorldWriter,
@@ -756,9 +896,12 @@ async function runBootstrap() {
         withQa: config.withQa,
         coreRoles: roles.map((r) => r.id),
         roleCount: roles.length,
+        mcpSetup,
         embeddedBrains: embeddedBrains.map((b) => ({
           project: b.project,
+          engine: b.engine || 'threejs',
           brainRel: b.brainRel,
+          gdignoreCreated: Boolean(b.gdignoreCreated),
           roles: b.roles || [],
           nestedGitForbidden: true,
         })),
