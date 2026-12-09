@@ -214,7 +214,7 @@ ${opts.legacy ? '- **老项目最小变更纪律（Minimal Diff）**：任何修
 - **同级 Bridge 相对路径**：\`${engineSpec.mcpBridgeRel}\`
 - **接入说明**：${engineSpec.mcpSetupSummary}
 - **统一装配命令**（在工作室根目录执行）：\`node FTAgentSkills/ft-multi-agent-game-studio/scripts/setup-mcp-and-bridges.mjs --target . --bridges ${engineSpec.id === 'threejs' ? 'auto' : (engineSpec.id === 'hybrid' ? 'all' : engineSpec.id)}\`
-- **双脑协同红线（若同时启用 \`SimpleAIBrain\`）**：\`${brainRel}/\` 始终为权威真源（SSOT），冲突一律以文件为准并 \`memory.edit\` 淘汰旧条目；独立 \`enroll\` 严禁提交 \`.brain.json\`，调用 \`memory.save\` / \`memory.submit_session\` **强制携带 \`project: "${opts.project}"\`**；\`:45678\` 离线时优雅降级纯文件不阻塞，严禁混启 \`_pipeline\` 与 \`auto-driver\`。
+- **记忆系统默认策略（\`SimpleAIBrain\` 默认禁用）**：本项目默认**仅使用 \`${brainRel}/\`（项目级 \`SimpleFileBrain\`）**作为唯一记忆真源，**默认禁用 \`SimpleAIBrain\`**（\`SimpleMCPServer\` 与引擎 Bridge 不依赖它）。仅当人类显式强制开启（\`--with-aibrain\`）时，才按 5 条护栏启用：\`${brainRel}/\` 始终为权威真源（SSOT），冲突一律以文件为准并 \`memory.edit\` 淘汰旧条目；独立 \`enroll\` 严禁提交 \`.brain.json\`，调用 \`memory.save\` / \`memory.submit_session\` **强制携带 \`project: "${opts.project}"\`**；\`:45678\` 离线时优雅降级纯文件不阻塞，严禁混启 \`_pipeline\` 与 \`auto-driver\`。
 
 ## 5. 编译、测试与验证门禁
 ${verifyBullets}
