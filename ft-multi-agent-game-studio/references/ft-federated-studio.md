@@ -7,8 +7,9 @@
    - **引擎隔离与防盲改红线**：Unity 严禁放入 `Assets/`；UE 置于 `.uproject` 同级严禁放入 `Content/`；Godot 自动生成 `<Project>/SimpleFileBrain/.gdignore`；`.unity`/`.prefab`/`.asset`/`.uasset`/`.umap`/`.tscn` 一律经 `SimpleMCPServer` + 对应 Bridge 或编辑器脚本操作；
    - **老项目最小变更与原型沙盒**：`--legacy` 强制执行「先补复现测试再 Minimal Diff 修复」；`--proto-sandbox` 配对 `prototypes/threejs-*` 高速验证核心玩法后再回迁主引擎。
 4. **跨层防撕裂铁律**：项目 Agent 严禁直接联系中台 4 席；所有跨项目共性需求统一由本项目 `PM_Ops_<Prj>` 提报至中台 `SimpleFileBrain/Agent_Inbox/inbox-PM_Ops.md`，由中台 `PM_Ops` 去重排优分单并回传。
-5. **工单 v3.1 与项目自玩挑毛病闭环**：
+5. **工单 v3.1、全工作室每日流程日志与项目自玩挑毛病闭环**：
    - **工单 v3.1**：完工移交验收前须补齐 `目标者自评 [0-100]`（含短板自检）与 `下一步工作建议（Next Plan）`；`PM_Ops` 验收达标（`≥ 80`）后执行「归档提交 → 评估 `Next Plan` → 续派下一单或单点停机」三步续推；
+   - **全工作室每日流程运行日志（`ProjectManager/FlowLogs/流程日志-YYYY-MM-DD.md`）**：由 `dsh-remote` 零 Token 自动按日落盘，每行记录 1 条关键事件（`- \`HH:MM:SS\` [<作用域>·<动作>] <精炼摘要>`，涵盖调度启动/派单/加单/完工/验收/重试/熔断/停机/回执/子项目回传/哨兵唤醒/记忆归档/优雅重载）；子项目事件同步双写至中台总流水账与本项目 `<Project>/SimpleFileBrain/ProjectManager/FlowLogs/流程日志-YYYY-MM-DD.md`，并纳入每日自动归档（零物理删除）；
    - **自玩挑毛病闭环**：每个可玩里程碑由 `QA_<Prj>` + `Designer_<Prj>` + `Art_<Prj>` 联合自动化/实机自玩并记录手感/视觉/规则缺陷回流 `Dev_<Prj>` 打磨，再呈交人类试玩。
 6. **多人 / 多机（Git / SVN）协作与「`SimpleFileBrain` 单一默认 / `SimpleAIBrain` 默认禁用」红线**：
    - **多人/多机 4 条规约**：① 工单/回执号加个人短代号（`T-YYYYMMDD-<user>-NNN`）并优先独立单文件与 `receipts/` 防冲突；② 异时接力直接 `pull/update` 续跑，多人同时并发同一项目须按 Git 分支/SVN 目录隔离（仅 1 位主理人在主干跑 `auto-driver` 与更新 `board.md`）；③ 每次拉取最新代码后先点击「🧠 按身份找回记忆」刷新活会话上下文；④ 商业资产走内网同步且禁写死本机盘符，`.gitignore` 自动排除 `auto-driver-*.json` 与 `*.tmp`。
