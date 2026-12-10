@@ -1,4 +1,4 @@
-# FT 联邦多项目工作室架构（`v1.2.0.0` · 多引擎老项目 + `SimpleMCPServer` 同级装配）
+# FT 联邦多项目工作室架构（`v1.2.0.4` · 多引擎老项目 + `SimpleMCPServer` 同级装配）
 
 1. **中台（`<workspace>/SimpleFileBrain/`）**：顶层总控 `PM` + **中台执行 `PM_Ops`（唯一跨层网关）** + 4 席全项目共享专家（`WorldWriter` / `FTEngineMaster` / `AssetDev` / `ToolsDev`）。
 2. **多引擎 MCP 同级装配区（`<workspace>/mcp/`）**：按 `SimpleMCPServer` 官方同级相对路径约定平铺部署 `SimpleMCPServer/`（`http://127.0.0.1:45678/mcp-stream`，内置 `unreal5/` 与 `src/blender/`）、`SimpleMCPBridge_Unity/`（`../SimpleMCPBridge_Unity`）、`SimpleMCPBridge_Godot/`（`../SimpleMCPBridge_Godot`）与可选 `SimpleAIBrain/`（`../SimpleAIBrain`），既防根目录被 `dsh-remote` 误扫为游戏仓，又 100% 满足相对路径约定。
@@ -9,7 +9,8 @@
 4. **跨层防撕裂铁律**：项目 Agent 严禁直接联系中台 4 席；所有跨项目共性需求统一由本项目 `PM_Ops_<Prj>` 提报至中台 `SimpleFileBrain/Agent_Inbox/inbox-PM_Ops.md`，由中台 `PM_Ops` 去重排优分单并回传。
 5. **工单 v3.1、全工作室每日流程日志与项目自玩挑毛病闭环**：
    - **工单 v3.1**：完工移交验收前须补齐 `目标者自评 [0-100]`（含短板自检）与 `下一步工作建议（Next Plan）`；`PM_Ops` 验收达标（`≥ 80`）后执行「归档提交 → 评估 `Next Plan` → 续派下一单或单点停机」三步续推；
-   - **全工作室每日流程运行日志（`ProjectManager/FlowLogs/流程日志-YYYY-MM-DD.md`）**：由 `dsh-remote` 零 Token 自动按日落盘，每行记录 1 条关键事件（`- \`HH:MM:SS\` [<作用域>·<动作>] <精炼摘要>`，涵盖调度启动/派单/加单/完工/验收/重试/熔断/停机/回执/子项目回传/哨兵唤醒/记忆归档/优雅重载）；子项目事件同步双写至中台总流水账与本项目 `<Project>/SimpleFileBrain/ProjectManager/FlowLogs/流程日志-YYYY-MM-DD.md`，并纳入每日自动归档（零物理删除）；
+   - **全工作室每日流程运行日志（`ProjectManager/FlowLogs/流程日志-YYYY-MM-DD.md`）**：由 `dsh-remote` 零 Token 自动按日落盘，每行记录 1 条关键事件（`- \`HH:MM:SS\` [<作用域>·<动作>] <精炼摘要>`，涵盖调度启动/派单/加单/完工/验收/重试/熔断/停机/回执/子项目回传/中台上报/哨兵唤醒/记忆归档/优雅重载）；子项目事件同步双写至中台总流水账与本项目 `<Project>/SimpleFileBrain/ProjectManager/FlowLogs/流程日志-YYYY-MM-DD.md`，并纳入每日自动归档（零物理删除）；
+   - **中台主槽结项自动上报与温和唤醒（Step 6C）**：当顶层 `PM` 发起的中台主槽自治驱动以 `GOAL_SATISFIED` / `REDLINE_STOP` / `LIMIT_REACHED` / `FUSE_TRIPPED` 停机时，`dsh-remote` 自动原子落盘 `[PENDING]` `P-UP-CORE-<runId>`（正常 `P1` / 异常 `P0`）至中台 `inbox-PM.md` 并记 `[中台·上报]`，随后复走空闲哨兵 `isRoleBusy('PM')` + `wokenIds` 单 ID 幂等在 `PM` 空闲时温和唤醒 1 次（忙碌绝不打断、转空闲后自动补醒；`STOPPED_BY_HUMAN` 与子项目槽位绝不误唤醒顶层 `PM`）；
    - **自玩挑毛病闭环**：每个可玩里程碑由 `QA_<Prj>` + `Designer_<Prj>` + `Art_<Prj>` 联合自动化/实机自玩并记录手感/视觉/规则缺陷回流 `Dev_<Prj>` 打磨，再呈交人类试玩。
 6. **多人 / 多机（Git / SVN）协作与「`SimpleFileBrain` 单一默认 / `SimpleAIBrain` 默认禁用」红线**：
    - **多人/多机 4 条规约**：① 工单/回执号加个人短代号（`T-YYYYMMDD-<user>-NNN`）并优先独立单文件与 `receipts/` 防冲突；② 异时接力直接 `pull/update` 续跑，多人同时并发同一项目须按 Git 分支/SVN 目录隔离（仅 1 位主理人在主干跑 `auto-driver` 与更新 `board.md`）；③ 每次拉取最新代码后先点击「🧠 按身份找回记忆」刷新活会话上下文；④ 商业资产走内网同步且禁写死本机盘符，`.gitignore` 自动排除 `auto-driver-*.json` 与 `*.tmp`。
