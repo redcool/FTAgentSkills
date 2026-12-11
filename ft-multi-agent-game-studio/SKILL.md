@@ -193,7 +193,7 @@ node ./scripts/summarize-memory.mjs --target <studio_root> --scope all --json
 node ./scripts/create-meeting.mjs --target <studio_root> --host PM --topic "<Topic>" --participants "PM_Ops,ToolsDev"
 node ./scripts/create-worklist.mjs --target <studio_root> --to ToolsDev --title "<Title>" --items "W1:Task1,W2:Task2"
 
-# Run built-in zero-dependency script self-tests (9+ checks)
+# Run built-in zero-dependency script self-tests (11 checks)
 node --test ./scripts/studio-scripts.test.mjs
 ```
 

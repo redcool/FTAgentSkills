@@ -8,7 +8,7 @@
 
 | 技能名称 | 功能简介 | 入口文件 |
 | --- | --- | --- |
-| [`ft-multi-agent-game-studio`](./ft-multi-agent-game-studio/) | 小而精多 Agent 游戏工作室流程技能包 + 零依赖 Node 18+ 一键建站脚本：自动生成 `SimpleFileBrain`（内置全套 `docsRules/` 纪律 + `Readme.txt` 人机共生规范 + `Agent_Inbox/` 工单总线）、拉取 `FTEngine` 与 `FTCommonTools`、建立本地 `SharedAssets/`，支持可选 `WorldWriter` 世界观/小说主笔与按需确认拉取大体积 `opengame`。 | [`ft-multi-agent-game-studio/SKILL.md`](./ft-multi-agent-game-studio/SKILL.md) |
+| [`ft-multi-agent-game-studio`](./ft-multi-agent-game-studio/) | FT 联邦多 Agent 游戏工作室流程技能包（`v1.2.0.6`）+ 零依赖 Node 18+ 全栈建站套件：跨平台原生体检、单根目录 `dsh-remote`、`<studio_root>/mcp/` 多引擎 MCP 同级装配、6 席中台 `SimpleFileBrain/`、无侵入内嵌 `<Project>/SimpleFileBrain/`（支持 Unity/UE/Godot/Three.js，零嵌套 `.git`）及记忆系统 v2.1（`summarize-memory.mjs` + `_ACTIVE_MEMORY_VIEW.md`，11/11 自测全绿）。 | [`ft-multi-agent-game-studio/SKILL.md`](./ft-multi-agent-game-studio/SKILL.md) |
 
 ## 快速安装
 
@@ -19,6 +19,8 @@ cp -r FTAgentSkills/ft-multi-agent-game-studio ~/.agents/skills/
 
 ## 关联核心开源基座
 
+- **dsh-remote**：https://github.com/redcool/dsh-remote-ngrok.git
+- **SimpleMCPServer**：https://github.com/redcool/SimpleMCPServer.git
 - **FTEngine**：https://github.com/redcool/FTEngine.git
 - **FTCommonTools**：https://github.com/redcool/FTCommonTools.git
 - **opengame**（可选，包体较大，默认不下载）：https://github.com/nexu-io/opengame.git

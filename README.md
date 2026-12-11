@@ -8,7 +8,7 @@
 
 | Skill | Description | Entrypoint |
 | --- | --- | --- |
-| [`ft-multi-agent-game-studio`](./ft-multi-agent-game-studio/) | Lean multi-agent game studio blueprint & zero-dependency Node 18+ bootstrap CLI: sets up `SimpleFileBrain` (bundled `docsRules/` + `Readme.txt` + `Agent_Inbox/`), `FTEngine`, `FTCommonTools`, local `SharedAssets/`, optional `WorldWriter`, and opt-in `opengame`. | [`ft-multi-agent-game-studio/SKILL.md`](./ft-multi-agent-game-studio/SKILL.md) |
+| [`ft-multi-agent-game-studio`](./ft-multi-agent-game-studio/) | Lean FT Federated multi-agent game studio blueprint (`v1.2.0.6`) & zero-dependency Node 18+ bootstrap CLI: native OS preflight, single-root `dsh-remote`, sibling `<studio_root>/mcp/` (`SimpleMCPServer` + multi-engine Bridges), 6-seat core `SimpleFileBrain/`, embedded `<Project>/SimpleFileBrain/` (Unity/UE/Godot/Three.js, zero nested `.git`), and Memory System v2.1 (`summarize-memory.mjs` + `_ACTIVE_MEMORY_VIEW.md`, 11/11 self-tests). | [`ft-multi-agent-game-studio/SKILL.md`](./ft-multi-agent-game-studio/SKILL.md) |
 
 ## Quick Install
 
@@ -19,6 +19,8 @@ cp -r FTAgentSkills/ft-multi-agent-game-studio ~/.agents/skills/
 
 ## Referenced Core Repositories
 
+- **dsh-remote**: https://github.com/redcool/dsh-remote-ngrok.git
+- **SimpleMCPServer**: https://github.com/redcool/SimpleMCPServer.git
 - **FTEngine**: https://github.com/redcool/FTEngine.git
 - **FTCommonTools**: https://github.com/redcool/FTCommonTools.git
 - **opengame** (optional, large): https://github.com/nexu-io/opengame.git

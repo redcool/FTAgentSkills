@@ -1,4 +1,4 @@
-# FT 多 Agent 游戏工作室流程技能包（`ft-multi-agent-game-studio` `v1.2.0.0`）
+# FT 多 Agent 游戏工作室流程技能包（`ft-multi-agent-game-studio` `v1.2.0.6`）
 
 > 来自实战沉淀的小而精 **FT 联邦多 Agent 游戏工作室 Skill + 零依赖全栈一键建站套件**。用户只需选定 **1 个统一工作室根目录 `<studio_root>`**，即可支持 **Three.js 新项目、Unity / Unreal Engine / Godot 既有老项目无侵入维护、Three.js 玩法突破原型沙盒**，并按官方同级目录约定自动装配 `<studio_root>/mcp/`（`SimpleMCPServer` + 多引擎 Bridge），从 Step 0 原生体检安装一路贯通至 AG Web 总控台开箱即用。
 
@@ -40,7 +40,7 @@
 │   ├── docsRules/                    # Agent工作纪律.md + Agent代码工程纪律.md
 │   ├── Agent_Inbox/                  # README.md + board.md + inbox-*.md（PM_Ops 为跨层唯一单口网关）
 │   ├── Human_AI_Sync_Info/           # Tier-1 短期热记忆（覆写刷新 <=150 行）
-│   ├── MemoryArchive/                # Tier-2 日级精细快照 + Tier-3 周级语义摘要
+│   ├── MemoryArchive/                # 记忆系统 v2.1：不可变日原档 + 可重跑覆盖日/周/月摘要 + _ACTIVE_MEMORY_VIEW.md 只读滑动视图
 │   └── ProjectManager / EngineDev / AssetDev / WorldLore
 ├── dsh-remote/                       # 单根目录远程总控与 AG Web 网关（config.json 无损幂等合并）
 ├── mcp/                              # 多引擎 MCP 同级装配目录（保持根目录洁净并满足 ../SimpleMCPBridge_* 约定）
@@ -72,9 +72,10 @@
 | `scripts/create-project-brain.mjs` | 独立为任意新/老游戏项目无侵入挂接 `<Project>/SimpleFileBrain/`（支持 `--engine threejs\|unity\|ue\|godot\|hybrid`、`--legacy`、`--proto-sandbox`；生成 `ProjectProfile.md` 与 Godot `.gdignore`，严禁嵌套 `.git` 且不碰老项目源码） |
 | `scripts/spawn-studio-sessions.mjs` | **Step 3 批量建壳**：按中台或 `--project <Game>` 批量静默创建去重角色会话（外部平台自动降级打印口令） |
 | `scripts/notify-agent.mjs` | 波浪式跨 Agent 唤醒（先写 `.md` 再唤醒目标角色开工） |
-| `scripts/archive-daily-memory.mjs` | 零 Token 联邦日级记忆归档（中台 + 全部内嵌项目大脑） |
+| `scripts/archive-daily-memory.mjs` | 零 Token 联邦日级记忆归档（中台 + 全部内嵌项目大脑，严格排除派生摘要与 `_ACTIVE_MEMORY_VIEW.md` 防套娃） |
+| `scripts/summarize-memory.mjs` | **记忆系统 v2.1 零 Token 渐进遗忘摘要**：单跳重算并 `.tmp` 原子覆盖 `daily_summary/`、`weekly_summary/`、`MM/MONTHLY-SUMMARY_YYYY-MM.md` 与 `_ACTIVE_MEMORY_VIEW.md`（保留 `HUMAN_PINNED_NOTES` 与 `[PINNED]` 零衰变，`T-0~T-2` 详版 / `T-3~T-7` 折叠） |
 | `scripts/create-meeting.mjs` / `create-worklist.mjs` | 生成单文件圆桌会议纪要与串行自驱工作列表 |
-| `scripts/studio-scripts.test.mjs` | 全套脚本零依赖自动化单测（`node --test ./scripts/studio-scripts.test.mjs`） |
+| `scripts/studio-scripts.test.mjs` | 全套脚本零依赖自动化单测（11 项全覆盖：`node --test ./scripts/studio-scripts.test.mjs`） |
 
 ---
 
@@ -111,14 +112,15 @@ node ./scripts/spawn-studio-sessions.mjs --target ./my_studio --project LegacyUn
 
 ---
 
-## 🛡️ 多引擎护栏与实战闭环（`v1.2.0.0`）
+## 🛡️ 多引擎护栏与实战闭环（`v1.2.0.6`）
 
-1. **目录隔离与防盲改红线**：Unity 内嵌大脑严禁放进 `Assets/`；UE 必须放 `.uproject` 同级严禁进 `Content/`；Godot 自动写 `<Project>/SimpleFileBrain/.gdignore`。`.unity`/`.prefab`/`.asset`/`.uasset`/`.umap`/`.tscn` 一律经 `SimpleMCPServer` + 对应 Bridge 或编辑器脚本操作，严禁裸文本盲改！
-2. **老项目最小变更 + Three.js 原型沙盒**：`--legacy` 强制执行「先补复现测试再 Minimal Diff 修复」；`--proto-sandbox` 允许在 `prototypes/threejs-*` 高速试错核心玩法，验证后再回迁主引擎。
-3. **工单 v3.1 闭环**：完工移交验收时必填 `目标者自评 [0-100]`（含短板自检）与 `下一步工作建议（Next Plan）`；`PM_Ops` 验收达标后执行「归档提交 → 评估 `Next Plan` → 续派下一单或单点停机」三步续推。
-4. **项目自玩挑毛病闭环**：每个可玩里程碑由 `QA_<Prj>` + `Designer_<Prj>` + `Art_<Prj>` 执行自动化/实机自玩体验，沉淀手感、视觉与规则缺陷回流 `Dev_<Prj>` 闭环打磨。
+1. **记忆系统 v2.1（渐进遗忘曲线 + 可重跑覆盖摘要）**：日原档永久不可变；随时运行 `node ./scripts/summarize-memory.mjs --target <dir> --scope all` 零 Token 重算日/周/月摘要与只读滑动视图 `_ACTIVE_MEMORY_VIEW.md`（自动保留 `HUMAN_PINNED_NOTES` 手注槽与 `[PINNED]` 零衰变），`archive-daily-memory.mjs` 严格防套娃。
+2. **目录隔离与防盲改红线**：Unity 内嵌大脑严禁放进 `Assets/`；UE 必须放 `.uproject` 同级严禁进 `Content/`；Godot 自动写 `<Project>/SimpleFileBrain/.gdignore`。`.unity`/`.prefab`/`.asset`/`.uasset`/`.umap`/`.tscn` 一律经 `SimpleMCPServer` + 对应 Bridge 或编辑器脚本操作，严禁裸文本盲改！
+3. **老项目最小变更 + Three.js 原型沙盒**：`--legacy` 强制执行「先补复现测试再 Minimal Diff 修复」；`--proto-sandbox` 允许在 `prototypes/threejs-*` 高速试错核心玩法，验证后再回迁主引擎。
+4. **工单 v3.1 闭环**：完工移交验收时必填 `目标者自评 [0-100]`（85 分反通胀基准 + 写实技术债 `W`）与 `下一步工作建议（Next Plan）`；`PM_Ops` 验收达标后执行「归档提交 → 评估 `Next Plan` → 续派下一单或单点停机」三步续推。
+5. **项目自玩挑毛病闭环**：每个可玩里程碑由 `QA_<Prj>` + `Designer_<Prj>` + `Art_<Prj>` 执行自动化/实机自玩体验，沉淀手感、视觉与规则缺陷回流 `Dev_<Prj>` 闭环打磨。
 
-### 运行全套脚本自测（9 项零依赖单测）
+### 运行全套脚本自测（11 项零依赖单测）
 
 ```bash
 node --test ./scripts/studio-scripts.test.mjs
