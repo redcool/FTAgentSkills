@@ -13,7 +13,7 @@ description: >-
   existing Unity/UE/Godot game project, or standardize human-AI collaboration across game repos.
 ---
 
-# FT Multi-Agent Game Studio Blueprint (`v1.2.0.0`)
+# FT Multi-Agent Game Studio Blueprint (`v1.2.0.6`)
 
 Use this skill to spin up a complete, production-tested **FT Federated Multi-Agent Game Studio** inside **one single root directory `<studio_root>`** — supporting **new Three.js games, existing Unity / Unreal Engine / Godot legacy project maintenance, Three.js rapid gameplay prototype sandboxes**, and sibling **`SimpleMCPServer` + multi-engine Bridges** from bare OS preflight to a live AG Web Console (`http://127.0.0.1:3200/ag`).
 
@@ -185,8 +185,9 @@ node ./scripts/setup-mcp-and-bridges.mjs --target <studio_root> --bridges auto -
 # Wake a target agent after writing a ticket .md
 node ./scripts/notify-agent.mjs --target <studio_root> --to ToolsDev --ticket T-20261209-006 --async
 
-# Zero-token daily memory archive (core + all embedded project brains)
+# Zero-token daily memory archive & v2.1 progressive forgetting summaries (core + all embedded project brains)
 node ./scripts/archive-daily-memory.mjs --target <studio_root>
+node ./scripts/summarize-memory.mjs --target <studio_root> --scope all --json
 
 # Create roundtable meeting / serial self-driving worklist
 node ./scripts/create-meeting.mjs --target <studio_root> --host PM --topic "<Topic>" --participants "PM_Ops,ToolsDev"
@@ -196,7 +197,8 @@ node ./scripts/create-worklist.mjs --target <studio_root> --to ToolsDev --title 
 node --test ./scripts/studio-scripts.test.mjs
 ```
 
-### Proven Governance Loops (`v1.2.0.0`)
+### Proven Governance Loops (`v1.2.0.6`)
+- **Memory System v2.1 (Progressive Forgetting + Recomputable Daily/Weekly/Monthly Digests)**: Raw daily archives (`MemoryArchive/YYYY/MM/W#/{agents,meetings,flow_logs}`) remain immutable SSOT; `summarize-memory.mjs` single-hop recomputes and atomically overwrites `daily_summary/`, `weekly_summary/`, `MM/MONTHLY-SUMMARY_YYYY-MM.md`, and the read-only sliding view `MemoryArchive/_ACTIVE_MEMORY_VIEW.md` (`[PINNED]` zero decay, `T-0~T-2` detailed, `T-3~T-7` folded, lossless `<!-- HUMAN_PINNED_NOTES_START/END -->` preservation). `archive-daily-memory.mjs` strictly excludes derived summaries and `_ACTIVE_MEMORY_VIEW.md` to prevent recursive nesting.
 - **Ticket v3.1 Closed-Loop Dispatch**: Before moving a standalone ticket to `[REVIEWING]` and posting an atomic receipt to `inbox-PM_Ops.md`, the executing agent MUST fill in (1) **Self-Review Score `[0-100]` + 1-sentence shortboard/risk** and (2) **`Next Plan` (next concrete suggestion or explicit stop)**. Upon acceptance (`>= 80`), `PM_Ops` executes the **3-step post-acceptance continuation**: archive & single-entry commit -> evaluate `Next Plan` & queue backlog -> dispatch the next bounded ticket or stop cleanly on single-point tickets.
 - **Project Self-Playtesting & Polish Loop (项目自玩挑毛病闭环)**: After each playable milestone, `QA_<Prj>` + `Designer_<Prj>` + `Art_<Prj>` run automated/scripted playtests (Web headless/Playwright or Engine Editor/MCP smoke playtest), log concrete feel/visual/gameplay defects into the project inbox, and feed prioritized fixes back to `Dev_<Prj>` before requesting human review.
 

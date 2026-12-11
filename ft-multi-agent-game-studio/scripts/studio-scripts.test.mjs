@@ -524,3 +524,227 @@ test('9. bootstrap-studio.mjs 支持多引擎分派、--mcp-bridges all、--skip
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('10. summarize-memory.mjs（v2.1）：可重复跑同名原子覆盖 + 人类手注保护槽 + [PINNED] 零衰变 + 渐进遗忘曲线 + 子项目同步', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ft-skill-mem-v21-'));
+  try {
+    const coreArchive = path.join(tmpDir, 'SimpleFileBrain', 'MemoryArchive');
+    const w1Tools = path.join(coreArchive, '2026', '12', 'W1', 'agents', 'ToolsDev');
+    const w2Tools = path.join(coreArchive, '2026', '12', 'W2', 'agents', 'ToolsDev');
+    const w2Meetings = path.join(coreArchive, '2026', '12', 'W2', 'meetings');
+    const w2Flows = path.join(coreArchive, '2026', '12', 'W2', 'flow_logs');
+    fs.mkdirSync(w1Tools, { recursive: true });
+    fs.mkdirSync(w2Tools, { recursive: true });
+    fs.mkdirSync(w2Meetings, { recursive: true });
+    fs.mkdirSync(w2Flows, { recursive: true });
+
+    // T-6 (2026-12-05, W1): 应进入 _ACTIVE_MEMORY_VIEW 的 T-3~T-7 折叠区，且其 [PINNED] 零衰减
+    fs.writeFileSync(
+      path.join(w1Tools, 'ToolsDev_2026-12-05_初始基线搭建.md'),
+      [
+        '# 工单 T-20261205-001：初始基线搭建 v0.0.1.0',
+        '- [PINNED] 严禁任何物理删除，废旧文件统一移入 .trash/',
+        '- **W（技术债）**：首批脚本暂缺跨平台回归测试',
+        '- **实测**：12/12 PASS',
+      ].join('\n'),
+      'utf8'
+    );
+
+    // T-1 (2026-12-10, W2): 应进入 T-0~T-2 高保真详版区
+    fs.writeFileSync(
+      path.join(w2Tools, 'ToolsDev_2026-12-10_流程日志落地.md'),
+      [
+        '# 工单 T-20261210-007：流程日志自动落盘 v0.0.6.1',
+        '- [PINNED] 决策#45 人类拍板：全工作室每日流程日志 0 Token 自动落盘',
+        '- **交付回执**：全量 82/82 PASS，推送 `8851728`',
+        '- **W（技术债）**：暂未在 Web UI 内置流程日志筛选器',
+      ].join('\n'),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(w2Meetings, '会议_2026-12-10_PM_核心渲染路线圆桌评审.md'),
+      [
+        '# 圆桌会议 M-20261210-001：核心渲染路线评审',
+        '- **状态**：`[RESOLVED]` 5/5 全票通过立项',
+        '- **【强制修正】** 统一采用 ORM 通道布局',
+      ].join('\n'),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(w2Flows, '流程日志-2026-12-10.md'),
+      [
+        '# 工作室流程运行日志 — 2026-12-10',
+        '- `13:23:46` [中台·停机] 驱动 ad_d056e1d8 结束 GOAL_SATISFIED：Phase Stage 1~3 收官',
+      ].join('\n'),
+      'utf8'
+    );
+
+    // 同步搭建 1 个子项目内嵌大脑（DemoGame/SimpleFileBrain）
+    const subAgentDir = path.join(tmpDir, 'DemoGame', 'SimpleFileBrain', 'MemoryArchive', '2026', '12', 'W2', 'agents', 'Dev_DemoGame');
+    fs.mkdirSync(path.join(tmpDir, 'DemoGame', 'SimpleFileBrain', 'Agent_Inbox'), { recursive: true });
+    fs.mkdirSync(subAgentDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(subAgentDir, 'Dev_DemoGame_2026-12-10_首关战斗闭环.md'),
+      '# 工单 T-DG-20261210-001：首关战斗闭环 v0.1.0\n- [PINNED] 主角移动速度锁定 6.2m/s\n- **实测**：24/24 PASS\n',
+      'utf8'
+    );
+
+    // 首次运行（--scope all --date 2026-12-11 --project all --json）
+    const out1 = execFileSync(
+      process.execPath,
+      [
+        path.join(scriptsDir, 'summarize-memory.mjs'),
+        '--target',
+        tmpDir,
+        '--scope',
+        'all',
+        '--date',
+        '2026-12-11',
+        '--project',
+        'all',
+        '--json',
+      ],
+      { encoding: 'utf8' }
+    );
+    const json1 = JSON.parse(out1);
+    assert.equal(json1.ok, true);
+    assert.equal(json1.brainsCount, 2, '应覆盖中台 + 1 个子项目内嵌大脑');
+
+    const daily10 = path.join(coreArchive, '2026', '12', 'W2', 'daily_summary', '日摘要_2026-12-10.md');
+    const weeklyW2 = path.join(coreArchive, '2026', '12', 'W2', 'weekly_summary', '_StudioSummary_2026-12_W2.md');
+    const roleW2 = path.join(coreArchive, '2026', '12', 'W2', 'weekly_summary', 'ToolsDev_2026-12_W2.md');
+    const monthly12 = path.join(coreArchive, '2026', '12', 'MONTHLY-SUMMARY_2026-12.md');
+    const activeView = path.join(coreArchive, '_ACTIVE_MEMORY_VIEW.md');
+    const subView = path.join(tmpDir, 'DemoGame', 'SimpleFileBrain', 'MemoryArchive', '_ACTIVE_MEMORY_VIEW.md');
+
+    for (const p of [daily10, weeklyW2, roleW2, monthly12, activeView, subView]) {
+      assert.equal(fs.existsSync(p), true, `应生成派生摘要：${p}`);
+    }
+
+    const viewText1 = fs.readFileSync(activeView, 'utf8');
+    // [0] [PINNED] 永不遗忘（包含 T-6 的老 [PINNED]）
+    assert.ok(viewText1.includes('严禁任何物理删除'));
+    assert.ok(viewText1.includes('决策#45'));
+    // [1] T-0~T-2 详版含 2026-12-10（T-1），[2] T-3~T-7 折叠区含 2026-12-05（T-6）
+    const sec1Idx = viewText1.indexOf('## [1] 近 2 日高保真记忆');
+    const sec2Idx = viewText1.indexOf('## [2] 近期折叠记忆');
+    const sec3Idx = viewText1.indexOf('## [3] 历史周摘要索引');
+    assert.ok(sec1Idx > 0 && sec2Idx > sec1Idx && sec3Idx > sec2Idx);
+    const sec1Body = viewText1.slice(sec1Idx, sec2Idx);
+    const sec2Body = viewText1.slice(sec2Idx, sec3Idx);
+    assert.ok(sec1Body.includes('2026-12-10'), 'T-1 应出现在 T-0~T-2 详版区');
+    assert.ok(!sec1Body.includes('2026-12-05'), 'T-6 不应出现在 T-0~T-2 详版区');
+    assert.ok(sec2Body.includes('2026-12-05'), 'T-6 应折叠在 T-3~T-7 区');
+
+    // 验证月摘要与子项目摘要
+    const monthText = fs.readFileSync(monthly12, 'utf8');
+    assert.ok(monthText.includes('2026-12_W1'));
+    assert.ok(monthText.includes('2026-12_W2'));
+    assert.ok(monthText.includes('严禁任何物理删除'), '月摘要必须继承 [PINNED] 零衰变');
+    assert.ok(fs.readFileSync(subView, 'utf8').includes('主角移动速度锁定 6.2m/s'));
+
+    // 往周摘要和滑动视图写入人类手注保护槽，并追加 T-0 (2026-12-11) 原档后重跑覆盖
+    const customHumanNote = '<!-- HUMAN_PINNED_NOTES_START -->\n- 人类手注：本周优先保底引擎渲染质量，绝不允许回退！\n<!-- HUMAN_PINNED_NOTES_END -->';
+    fs.writeFileSync(
+      weeklyW2,
+      fs.readFileSync(weeklyW2, 'utf8').replace(/<!-- HUMAN_PINNED_NOTES_START -->[\s\S]*?<!-- HUMAN_PINNED_NOTES_END -->/, customHumanNote),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(w2Tools, 'ToolsDev_2026-12-11_记忆系统v21.md'),
+      '# 工单 T-20261211-002：记忆系统 v2.1 落地 v1.2.0.6\n- **交付回执**：全量 11/11 PASS\n',
+      'utf8'
+    );
+
+    execFileSync(
+      process.execPath,
+      [
+        path.join(scriptsDir, 'summarize-memory.mjs'),
+        '--target',
+        tmpDir,
+        '--scope',
+        'all',
+        '--date',
+        '2026-12-11',
+        '--project',
+        'all',
+      ],
+      { encoding: 'utf8' }
+    );
+
+    const weeklyW2After = fs.readFileSync(weeklyW2, 'utf8');
+    assert.ok(weeklyW2After.includes('T-20261211-002'), '重复运行后同名周摘要应覆盖刷新吸收新原档');
+    assert.ok(weeklyW2After.includes('人类手注：本周优先保底引擎渲染质量'), '覆盖重算后必须原样无损保留人类手注保护槽');
+    // 零 .tmp 残留
+    const leftoverTmp = fs
+      .readdirSync(path.dirname(weeklyW2))
+      .filter((name) => name.includes('.tmp.'));
+    assert.equal(leftoverTmp.length, 0, '原子覆盖不得遗留 .tmp 临时文件');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('11. 防套娃正交隔离：archive-daily-memory.mjs 严格排除派生摘要与 _ACTIVE_MEMORY_VIEW.md，Day 1→Day 3 零嵌套', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ft-skill-antiloop-'));
+  try {
+    const syncDir = path.join(tmpDir, 'SimpleFileBrain', 'Human_AI_Sync_Info');
+    fs.mkdirSync(syncDir, { recursive: true });
+    // 故意在热区放置一份误拷的派生视图和摘要文件名，验证 archive-daily-memory.mjs 绝对排除
+    fs.writeFileSync(path.join(syncDir, '_ACTIVE_MEMORY_VIEW.md'), '# 派生视图绝不可入档\n', 'utf8');
+    fs.writeFileSync(path.join(syncDir, 'MONTHLY-SUMMARY_2026-12.md'), '# 月摘要绝不可入档\n', 'utf8');
+    fs.writeFileSync(path.join(syncDir, '日摘要_2026-12-09.md'), '# 日摘要绝不可入档\n', 'utf8');
+
+    // Day 1 (2026-12-09)
+    fs.writeFileSync(path.join(syncDir, 'Agent同步状态-工具开发.md'), '# ToolsDev Day1\n- **核心交付**：DAY1_UNIQUE_TOKEN_AAA\n', 'utf8');
+    execFileSync(
+      process.execPath,
+      [path.join(scriptsDir, 'archive-daily-memory.mjs'), '--target', tmpDir, '--date', '2026-12-09'],
+      { encoding: 'utf8' }
+    );
+    execFileSync(
+      process.execPath,
+      [path.join(scriptsDir, 'summarize-memory.mjs'), '--target', tmpDir, '--scope', 'all', '--date', '2026-12-09'],
+      { encoding: 'utf8' }
+    );
+
+    // Day 2 (2026-12-10)：热区写入 Day 2 纯新内容
+    fs.writeFileSync(path.join(syncDir, 'Agent同步状态-工具开发.md'), '# ToolsDev Day2\n- **核心交付**：DAY2_UNIQUE_TOKEN_BBB\n', 'utf8');
+    const archDay2 = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [path.join(scriptsDir, 'archive-daily-memory.mjs'), '--target', tmpDir, '--date', '2026-12-10'],
+        { encoding: 'utf8' }
+      )
+    );
+    // 确认 3 份伪装派生文件均未进入 writtenFiles
+    assert.equal(
+      archDay2.writtenFiles.some((f) => /_ACTIVE_MEMORY_VIEW|MONTHLY-SUMMARY|日摘要_/.test(f)),
+      false,
+      'archive-daily-memory.mjs 必须排除所有派生摘要与 _ACTIVE_MEMORY_VIEW.md'
+    );
+
+    execFileSync(
+      process.execPath,
+      [path.join(scriptsDir, 'summarize-memory.mjs'), '--target', tmpDir, '--scope', 'all', '--date', '2026-12-10'],
+      { encoding: 'utf8' }
+    );
+
+    // 验证 Day 2 日摘要只包含 Day 2，绝不把 Day 1 正文套娃塞进 Day 2 日摘要
+    const day2SummaryPath = path.join(
+      tmpDir,
+      'SimpleFileBrain',
+      'MemoryArchive',
+      '2026',
+      '12',
+      'W2',
+      'daily_summary',
+      '日摘要_2026-12-10.md'
+    );
+    const day2Text = fs.readFileSync(day2SummaryPath, 'utf8');
+    assert.ok(day2Text.includes('DAY2_UNIQUE_TOKEN_BBB'));
+    assert.equal(day2Text.includes('DAY1_UNIQUE_TOKEN_AAA'), false, 'Day 2 日摘要严禁嵌套 Day 1 正文');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

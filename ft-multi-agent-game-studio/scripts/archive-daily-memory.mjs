@@ -247,16 +247,30 @@ function extractArchiveFileInfo(agentFolder, fileName) {
   return { fileDate, logicalKey };
 }
 
+const EXCLUDED_DERIVED_DIRS = new Set(['daily_summary', 'weekly_summary', 'agents', 'meetings', 'flow_logs']);
+
+function isDerivedMemoryArtifactName(fileName) {
+  const base = path.basename(String(fileName || ''));
+  if (!base) return false;
+  if (base === '_ACTIVE_MEMORY_VIEW.md') return true;
+  if (/^MONTHLY-SUMMARY(?:_[\d-]+)?\.md$/i.test(base)) return true;
+  if (/^日摘要_\d{4}-\d{2}-\d{2}\.md$/i.test(base)) return true;
+  if (/^_StudioSummary_\d{4}-\d{2}_W\d+\.md$/i.test(base)) return true;
+  if (/^.+_摘要_\d{4}-\d{2}-\d{2}\.md$/i.test(base)) return true;
+  return false;
+}
+
 async function scanAgentContainer(containerPath, currentDateString, datedRecords) {
   if (!existsSync(containerPath)) return;
   const agentEntries = await readdir(containerPath, { withFileTypes: true });
   for (const agentEntry of agentEntries) {
     if (!agentEntry.isDirectory()) continue;
-    if (agentEntry.name === 'weekly_summary' || agentEntry.name === 'agents') continue;
+    if (EXCLUDED_DERIVED_DIRS.has(agentEntry.name)) continue;
     const agentPath = path.join(containerPath, agentEntry.name);
     const files = await readdir(agentPath, { withFileTypes: true });
     for (const file of files) {
       if (!file.isFile() || !file.name.endsWith('.md')) continue;
+      if (isDerivedMemoryArtifactName(file.name)) continue;
       const info = extractArchiveFileInfo(agentEntry.name, file.name);
       if (!info || info.fileDate >= currentDateString) continue;
       datedRecords.push({
@@ -322,7 +336,14 @@ async function collectCandidateFiles(brainDirectory, dateString, explicitSourceD
     }
     const entries = await readdir(explicitSourceDir, { withFileTypes: true });
     for (const entry of entries) {
-      if (!entry.isFile() || !entry.name.endsWith('.md') || entry.name === 'MANIFEST.md') continue;
+      if (
+        !entry.isFile() ||
+        !entry.name.endsWith('.md') ||
+        entry.name === 'MANIFEST.md' ||
+        isDerivedMemoryArtifactName(entry.name)
+      ) {
+        continue;
+      }
       const cls = classifySourceFile(entry.name, dateString);
       candidates.push({
         ...cls,
@@ -338,7 +359,7 @@ async function collectCandidateFiles(brainDirectory, dateString, explicitSourceD
   if (existsSync(syncDirectory)) {
     const entries = await readdir(syncDirectory, { withFileTypes: true });
     for (const entry of entries) {
-      if (entry.isFile() && entry.name.endsWith('.md')) {
+      if (entry.isFile() && entry.name.endsWith('.md') && !isDerivedMemoryArtifactName(entry.name)) {
         const cls = classifySourceFile(entry.name, dateString);
         candidates.push({
           ...cls,
@@ -706,13 +727,13 @@ async function archiveStandaloneTempTickets(brainDirectory, archiveRootDirectory
 
   const agentDirs = await readdir(tempAgentsRoot, { withFileTypes: true });
   for (const agentEntry of agentDirs) {
-    if (!agentEntry.isDirectory()) continue;
+    if (!agentEntry.isDirectory() || EXCLUDED_DERIVED_DIRS.has(agentEntry.name)) continue;
     const agentId = agentEntry.name;
     const srcAgentDir = path.join(tempAgentsRoot, agentId);
     const files = await readdir(srcAgentDir, { withFileTypes: true });
 
     for (const file of files) {
-      if (!file.isFile() || !file.name.endsWith('.md')) continue;
+      if (!file.isFile() || !file.name.endsWith('.md') || isDerivedMemoryArtifactName(file.name)) continue;
       const absSrc = path.join(srcAgentDir, file.name);
       const rawBuf = await readFile(absSrc);
       const text = rawBuf.toString('utf8');
@@ -841,7 +862,13 @@ async function archiveGroupMeetings(brainDirectory, archiveRootDirectory, config
   const touchedWeeks = new Set();
 
   for (const entry of entries) {
-    if (!entry.isFile() || !entry.name.endsWith('.md') || entry.name === 'INDEX.md' || entry.name === 'Readme.md') {
+    if (
+      !entry.isFile() ||
+      !entry.name.endsWith('.md') ||
+      entry.name === 'INDEX.md' ||
+      entry.name === 'Readme.md' ||
+      isDerivedMemoryArtifactName(entry.name)
+    ) {
       continue;
     }
     const dm = /(\d{4}-\d{2}-\d{2})/.exec(entry.name);
