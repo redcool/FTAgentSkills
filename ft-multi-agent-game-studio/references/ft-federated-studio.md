@@ -1,4 +1,4 @@
-# FT 联邦多项目工作室架构（`v1.2.0.6` · 记忆系统 v2.1 渐进遗忘 + 多引擎老项目 + `SimpleMCPServer` 同级装配）
+# FT 联邦多项目工作室架构（`v1.2.0.7` · 记忆系统 v2.1 + 原生纹理压缩 CLI `tools-bin/` 零污染装配 + 多引擎老项目 + `SimpleMCPServer`）
 
 1. **中台（`<workspace>/SimpleFileBrain/`）**：顶层总控 `PM` + **中台执行 `PM_Ops`（唯一跨层网关）** + 4 席全项目共享专家（`WorldWriter` / `FTEngineMaster` / `AssetDev` / `ToolsDev`）。
 2. **多引擎 MCP 同级装配区（`<workspace>/mcp/`）**：按 `SimpleMCPServer` 官方同级相对路径约定平铺部署 `SimpleMCPServer/`（`http://127.0.0.1:45678/mcp-stream`，内置 `unreal5/` 与 `src/blender/`）、`SimpleMCPBridge_Unity/`（`../SimpleMCPBridge_Unity`）、`SimpleMCPBridge_Godot/`（`../SimpleMCPBridge_Godot`）与可选 `SimpleAIBrain/`（`../SimpleAIBrain`），既防根目录被 `dsh-remote` 误扫为游戏仓，又 100% 满足相对路径约定。
@@ -18,6 +18,7 @@
    - **多人/多机 4 条规约**：① 工单/回执号加个人短代号（`T-YYYYMMDD-<user>-NNN`）并优先独立单文件与 `receipts/` 防冲突；② 异时接力直接 `pull/update` 续跑，多人同时并发同一项目须按 Git 分支/SVN 目录隔离（仅 1 位主理人在主干跑 `auto-driver` 与更新 `board.md`）；③ 每次拉取最新代码后先点击「🧠 按身份找回记忆」刷新活会话上下文；④ 商业资产走内网同步且禁写死本机盘符，`.gitignore` 自动排除 `auto-driver-*.json` 与 `*.tmp`。
    - **`SimpleAIBrain` 默认禁用（唯一默认记忆为项目级 `SimpleFileBrain`）**：项目级 `<Project>/SimpleFileBrain/` 已足以满足记忆、每日零 Token 归档与多人协同需求，且 `SimpleMCPServer` 与引擎 Bridge **不依赖 `SimpleAIBrain`**；**严禁 Agent 擅自安装或启用 `SimpleAIBrain`**。仅当用户明确强制开启（`--with-aibrain`）时，方按 5 条护栏生效：① `SimpleFileBrain` 永远是权威真源（SSOT），冲突一律以文件为准并 `memory.edit` 淘汰旧条目；② `.brain.json` / `member-credential.json` / `_pipeline/` 严禁提交入仓；③ 每项目独立 `enroll` 且所有 `memory.save`/`submit_session` 强制带 `project: "<ProjectName>"`；④ 共享结论必先落盘 `SimpleFileBrain/*.md`，`:45678` 离线时优雅降级纯文件不阻塞；⑤ 统一使用 `dsh-remote` `auto-driver` 调度，严禁混启 `_pipeline`。
 7. **一键脚手架**：
+   - `node ./scripts/setup-native-cli-tools.mjs [--check|--install] [--dry-run] [--json] [--tools-dir <studio_root>/tools-bin] [--tools toktx,astcenc]`（零污染绿色装配官方 `toktx` + `astcenc` 至 `<studio_root>/tools-bin/`，自动被 `FTCommonTools/ktx2-pipeline` 探测）
    - `node ./scripts/setup-mcp-and-bridges.mjs --target <dir> --bridges auto|all|none|<csv> [--engines <csv>] [--with-aibrain] [--dry-run] [--json]`
    - `node ./scripts/create-project-brain.mjs --target <dir> --project <Prj> [--engine threejs|unity|ue|godot|hybrid] [--legacy] [--proto-sandbox]`
    - `node ./scripts/bootstrap-studio.mjs --target <dir> --studio <Name> --engines unity,threejs --games LegacyGame:unity,ProtoWeb:threejs --mcp-bridges all [--skip-threejs-core]`

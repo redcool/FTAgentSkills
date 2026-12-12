@@ -59,6 +59,57 @@ version_ge() {
   [ "$min" -ge "$min_min" ]
 }
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+STUDIO_ROOT="$(cd "$SCRIPT_DIR/../../.." 2>/dev/null && pwd || pwd)"
+
+probe_optional_native_cli() {
+  local tool_id="$1"
+  local ver_flag="$2"
+  shift 2
+  local names=("$@")
+  local search_dirs=()
+  if [ -n "${FT_TOOLS_BIN_DIR:-}" ]; then
+    search_dirs+=("$FT_TOOLS_BIN_DIR/$tool_id" "$FT_TOOLS_BIN_DIR")
+  fi
+  search_dirs+=("$STUDIO_ROOT/tools-bin/$tool_id" "$STUDIO_ROOT/tools-bin" "$(pwd)/tools-bin/$tool_id" "$(pwd)/tools-bin")
+
+  OPT_FOUND=0
+  OPT_PATH=""
+  OPT_VER=""
+  OPT_SOURCE=""
+
+  local d n cand out
+  for d in "${search_dirs[@]}"; do
+    [ -d "$d" ] || continue
+    for n in "${names[@]}"; do
+      cand="$d/$n"
+      if [ -x "$cand" ]; then
+        out="$("$cand" "$ver_flag" 2>&1 | head -n 1 || true)"
+        OPT_FOUND=1
+        OPT_PATH="$cand"
+        OPT_VER="$(extract_semver "$out")"
+        [ -z "$OPT_VER" ] && OPT_VER="detected"
+        OPT_SOURCE="tools-bin"
+        return 0
+      fi
+    done
+  done
+
+  for n in "${names[@]}"; do
+    if command -v "$n" >/dev/null 2>&1; then
+      cand="$(command -v "$n")"
+      out="$("$cand" "$ver_flag" 2>&1 | head -n 1 || true)"
+      OPT_FOUND=1
+      OPT_PATH="$cand"
+      OPT_VER="$(extract_semver "$out")"
+      [ -z "$OPT_VER" ] && OPT_VER="detected"
+      OPT_SOURCE="path"
+      return 0
+    fi
+  done
+  return 1
+}
+
 probe_all() {
   GIT_STATUS="missing"; GIT_VER=""; GIT_PATH=""
   if command -v git >/dev/null 2>&1; then
@@ -100,6 +151,16 @@ probe_all() {
     FF_VER="$(extract_semver "$(ffmpeg -version 2>/dev/null | head -n 1)")"
     [ -z "$FF_VER" ] && FF_VER="detected"
     FF_STATUS="ok"
+  fi
+
+  TOKTX_STATUS="optional-missing"; TOKTX_VER=""; TOKTX_PATH=""; TOKTX_SOURCE=""
+  if probe_optional_native_cli "toktx" "--version" "toktx"; then
+    TOKTX_STATUS="ok"; TOKTX_VER="$OPT_VER"; TOKTX_PATH="$OPT_PATH"; TOKTX_SOURCE="$OPT_SOURCE"
+  fi
+
+  ASTC_STATUS="optional-missing"; ASTC_VER=""; ASTC_PATH=""; ASTC_SOURCE=""
+  if probe_optional_native_cli "astcenc" "-version" "astcenc-avx2" "astcenc-sse4.1" "astcenc-sse2" "astcenc-neon" "astcenc"; then
+    ASTC_STATUS="ok"; ASTC_VER="$OPT_VER"; ASTC_PATH="$OPT_PATH"; ASTC_SOURCE="$OPT_SOURCE"
   fi
 
   MISSING_IDS=()
@@ -171,7 +232,9 @@ if [ "$JSON_OUT" -eq 1 ]; then
     {"id":"node","name":"Node.js","required":true,"status":"$NODE_STATUS","version":"$(json_escape "$NODE_VER")","minVersion":"20.0+","path":"$(json_escape "$NODE_PATH")"},
     {"id":"python","name":"Python","required":true,"status":"$PY_STATUS","version":"$(json_escape "$PY_VER")","minVersion":"3.10+","path":"$(json_escape "$PY_PATH")"},
     {"id":"ffmpeg","name":"FFmpeg","required":true,"status":"$FF_STATUS","version":"$(json_escape "$FF_VER")","path":"$(json_escape "$FF_PATH")"},
-    {"id":"tortoisegit","name":"TortoiseGit","required":false,"status":"skipped","note":"skipped (Windows-only GUI; use your preferred Git CLI/GUI)"}
+    {"id":"tortoisegit","name":"TortoiseGit","required":false,"status":"skipped","note":"skipped (Windows-only GUI; use your preferred Git CLI/GUI)"},
+    {"id":"toktx","name":"KTX-Software (toktx)","required":false,"status":"$TOKTX_STATUS","version":"$(json_escape "$TOKTX_VER")","path":"$(json_escape "$TOKTX_PATH")","source":"$(json_escape "$TOKTX_SOURCE")"},
+    {"id":"astcenc","name":"ARM ASTC Encoder (astcenc)","required":false,"status":"$ASTC_STATUS","version":"$(json_escape "$ASTC_VER")","path":"$(json_escape "$ASTC_PATH")","source":"$(json_escape "$ASTC_SOURCE")"}
   ],
   "installPlan": [$PLAN_JSON]
 }
@@ -183,6 +246,8 @@ else
   echo "  [$PY_STATUS] Python ${PY_VER:-missing} (need >= 3.10)"
   echo "  [$FF_STATUS] FFmpeg ${FF_VER:-missing}"
   echo "  [skipped] TortoiseGit — skipped (Windows-only GUI; use your preferred Git CLI/GUI)"
+  echo "  [$TOKTX_STATUS] toktx ${TOKTX_VER:-optional} (source=${TOKTX_SOURCE:-none}; run setup-native-cli-tools.mjs --install)"
+  echo "  [$ASTC_STATUS] astcenc ${ASTC_VER:-optional} (source=${ASTC_SOURCE:-none}; run setup-native-cli-tools.mjs --install)"
   if [ "${#MISSING_IDS[@]}" -gt 0 ]; then
     echo ""
     echo "待补齐安装计划："

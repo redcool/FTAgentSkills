@@ -1,4 +1,4 @@
-# FT Multi-Agent Game Studio (`ft-multi-agent-game-studio` `v1.2.0.6`)
+# FT Multi-Agent Game Studio (`ft-multi-agent-game-studio` `v1.2.0.7`)
 
 > A lean, production-tested Agent Skill & zero-dependency full-stack bootstrap toolkit for launching an **FT Federated Multi-Agent Game Studio** inside **one single root directory `<studio_root>`**: native OS preflight & batch install (`preflight-env.ps1` / `.sh`), `dsh` & `agy` CLI login guidance, single-root `dsh-remote` AG Web console wiring (`setup-dsh-and-remote.mjs`), sibling **`SimpleMCPServer` & multi-engine Bridges** under `<studio_root>/mcp/` (`setup-mcp-and-bridges.mjs`), 6-seat core `SimpleFileBrain/`, and embedded `<Project>/SimpleFileBrain/` project brains supporting **Unity / Unreal Engine / Godot legacy project maintenance** and **Three.js gameplay prototype sandboxes** (zero nested `.git`).
 
@@ -47,6 +47,7 @@
 ├── FTEngine/                         # https://github.com/redcool/FTEngine.git (--skip-threejs-core to skip)
 ├── FTCommonTools/                    # https://github.com/redcool/FTCommonTools.git (--skip-threejs-core to skip)
 ├── SharedAssets/                     # Local-only shared asset pool (NEVER a Git repo)
+├── tools-bin/                        # (Optional) Zero-pollution native offline CLI binaries (toktx + astcenc; NEVER a Git repo)
 ├── Forma/                            # (Optional --with-forma) GPL-3.0 offline-only 3D generator
 ├── opengame/                         # (Optional --with-opengame) Large repo, skipped by default
 └── <GameA>/                          # Independent game repository (Three.js / Unity / UE / Godot / Hybrid)
@@ -58,14 +59,15 @@
 
 ## 📦 Bundled Scripts (Zero npm Dependencies)
 
-- `scripts/preflight-env.ps1`: **Step 0 Windows native preflight & batch install** (PS 5.1 & 7+, `Git` / `Node >=20` / `Python >=3.10` / `FFmpeg` / Windows-default `TortoiseGit` with `-SkipTortoiseGit`, registry `Machine + User PATH` reload, `-DryRun`, `-Json`).
-- `scripts/preflight-env.sh`: **Step 0 macOS/Linux native preflight & batch install** (pure `LF`, auto-skips `TortoiseGit` as Windows-only GUI, supports `brew` / `apt-get` / `dnf`, `--dry-run`, `--json`).
+- `scripts/preflight-env.ps1`: **Step 0 Windows native preflight & batch install** (PS 5.1 & 7+, `Git` / `Node >=20` / `Python >=3.10` / `FFmpeg` / Windows-default `TortoiseGit` with `-SkipTortoiseGit`, plus optional non-blocking `toktx`/`astcenc` probes across `tools-bin/` and `PATH`, registry `Machine + User PATH` reload, `-DryRun`, `-Json`).
+- `scripts/preflight-env.sh`: **Step 0 macOS/Linux native preflight & batch install** (pure `LF`, auto-skips `TortoiseGit` as Windows-only GUI, optional non-blocking `toktx`/`astcenc` probes across `tools-bin/` and `PATH`, supports `brew` / `apt-get` / `dnf`, `--dry-run`, `--json`).
+- `scripts/setup-native-cli-tools.mjs`: **Zero-pollution native texture CLI installer** — probes or portably downloads & extracts official `KTX-Software` (`toktx`) and `ARM astc-encoder` (`astcenc`, auto-selecting best working SIMD variant `avx2/sse4.1/sse2/neon`) into `<studio_root>/tools-bin/{toktx,astcenc}/` (`tools-bin/.git=False`, idempotent skip, `--check` / `--install` / `--dry-run` / `--json`).
 - `scripts/setup-dsh-and-remote.mjs`: **Step 1 + Step 2 setup** — detects `dsh` & `agy` CLI login readiness (`humanActionRequired` pause list), clones `<studio_root>/dsh-remote/`, runs `npm install` only if needed, losslessly merges `config.json`, and prints AG Web URLs.
 - `scripts/setup-mcp-and-bridges.mjs`: **Multi-engine MCP sibling assembly** — installs `SimpleMCPServer` + `SimpleMCPBridge_Unity` / `SimpleMCPBridge_Godot` (optional `SimpleAIBrain`) as flat siblings under `<studio_root>/mcp/` via `--bridges auto|all|none|<csv>`, outputting `http://127.0.0.1:45678/mcp-stream` and UE5/Blender guides without generating fake secrets.
 - `scripts/bootstrap-studio.mjs`: **Step 2 bootstrap** — builds FT Federated 6-seat core `SimpleFileBrain/`, wires `<studio_root>/mcp/` according to `--engines` / `--mcp-bridges`, clones `FTEngine` & `FTCommonTools` (optional `--skip-threejs-core`, `--with-forma`, `--with-opengame`), creates local `SharedAssets/`, and generates per-engine embedded `<Game>/SimpleFileBrain/` for every game in `--games Name[:engine]`.
 - `scripts/create-project-brain.mjs`: Non-destructively attaches `<Project>/SimpleFileBrain/` (`ProjectProfile.md` + 5 seats + auto `.gdignore` for Godot) to new or legacy `threejs|unity|ue|godot|hybrid` repos (`--legacy`, `--proto-sandbox`; zero nested `.git`).
 - `scripts/spawn-studio-sessions.mjs`, `scripts/notify-agent.mjs`, `scripts/archive-daily-memory.mjs` (excludes derived summaries & `_ACTIVE_MEMORY_VIEW.md` to prevent nesting), `scripts/summarize-memory.mjs` (Memory v2.1 zero-token recomputable daily/weekly/monthly digests + `_ACTIVE_MEMORY_VIEW.md` with lossless `HUMAN_PINNED_NOTES` & `[PINNED]` zero decay), `scripts/create-meeting.mjs`, `scripts/create-worklist.mjs`.
-- `scripts/studio-scripts.test.mjs`: Zero-dependency `node:test` verification suite (11 tests).
+- `scripts/studio-scripts.test.mjs`: Zero-dependency `node:test` verification suite (13 tests).
 
 ---
 

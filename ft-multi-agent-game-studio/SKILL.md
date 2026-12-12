@@ -13,7 +13,7 @@ description: >-
   existing Unity/UE/Godot game project, or standardize human-AI collaboration across game repos.
 ---
 
-# FT Multi-Agent Game Studio Blueprint (`v1.2.0.6`)
+# FT Multi-Agent Game Studio Blueprint (`v1.2.0.7`)
 
 Use this skill to spin up a complete, production-tested **FT Federated Multi-Agent Game Studio** inside **one single root directory `<studio_root>`** — supporting **new Three.js games, existing Unity / Unreal Engine / Godot legacy project maintenance, Three.js rapid gameplay prototype sandboxes**, and sibling **`SimpleMCPServer` + multi-engine Bridges** from bare OS preflight to a live AG Web Console (`http://127.0.0.1:3200/ag`).
 
@@ -62,6 +62,7 @@ Use this skill to spin up a complete, production-tested **FT Federated Multi-Age
 ├── FTEngine/                         # https://github.com/redcool/FTEngine.git (skippable via --skip-threejs-core)
 ├── FTCommonTools/                    # https://github.com/redcool/FTCommonTools.git (skippable via --skip-threejs-core)
 ├── SharedAssets/                     # Local-only shared asset pool (NEVER a Git repo)
+├── tools-bin/                        # (Optional) Zero-pollution native offline CLI binaries (toktx + astcenc; NEVER a Git repo)
 ├── Forma/                            # (Optional --with-forma) GPL-3.0 offline-only 3D generator
 ├── opengame/                         # (Optional --with-opengame) Large repo, skipped by default
 └── <GameA>/                          # Independent game repository (Three.js / Unity / UE / Godot / Hybrid)
@@ -91,7 +92,17 @@ Ask the human to choose **one single root directory `<studio_root>`** (and studi
   # After human confirms once:
   bash ./scripts/preflight-env.sh --install
   ```
-*(Both scripts support `-DryRun` / `--dry-run` for zero-side-effect rehearsal.)*
+*(Both scripts support `-DryRun` / `--dry-run` for zero-side-effect rehearsal, and also perform non-blocking optional probes for `toktx` & `astcenc` across `<studio_root>/tools-bin/` and system `PATH`.)*
+
+- **Optional Native Texture Compression CLI Assembly (`toktx` + `astcenc` → `<studio_root>/tools-bin/`, zero source-repo pollution)**:
+  ```bash
+  # Read-only probe or dry-run plan first
+  node ./scripts/setup-native-cli-tools.mjs --check --tools-dir <studio_root>/tools-bin --json
+  node ./scripts/setup-native-cli-tools.mjs --install --dry-run --tools-dir <studio_root>/tools-bin --json
+
+  # Portable install into <studio_root>/tools-bin/{toktx,astcenc}/ (auto-detected by FTCommonTools/ktx2-pipeline)
+  node ./scripts/setup-native-cli-tools.mjs --install --tools-dir <studio_root>/tools-bin --json
+  ```
 
 ### Step 1: Check `dsh` & `ag`/`agy` CLI Login — Explicitly Pause for Human Authorization
 Run the runtime probe (can dry-run safely first):

@@ -8,7 +8,7 @@
 
 | Skill | Description | Entrypoint |
 | --- | --- | --- |
-| [`ft-multi-agent-game-studio`](./ft-multi-agent-game-studio/) | Lean FT Federated multi-agent game studio blueprint (`v1.2.0.6`) & zero-dependency Node 18+ bootstrap CLI: native OS preflight, single-root `dsh-remote`, sibling `<studio_root>/mcp/` (`SimpleMCPServer` + multi-engine Bridges), 6-seat core `SimpleFileBrain/`, embedded `<Project>/SimpleFileBrain/` (Unity/UE/Godot/Three.js, zero nested `.git`), and Memory System v2.1 (`summarize-memory.mjs` + `_ACTIVE_MEMORY_VIEW.md`, 11/11 self-tests). | [`ft-multi-agent-game-studio/SKILL.md`](./ft-multi-agent-game-studio/SKILL.md) |
+| [`ft-multi-agent-game-studio`](./ft-multi-agent-game-studio/) | Lean FT Federated multi-agent game studio blueprint (`v1.2.0.7`) & zero-dependency Node 18+ bootstrap CLI: native OS preflight (incl. optional `toktx`/`astcenc` probe), zero-pollution `<studio_root>/tools-bin/` native CLI installer (`setup-native-cli-tools.mjs`), single-root `dsh-remote`, sibling `<studio_root>/mcp/` (`SimpleMCPServer` + multi-engine Bridges), 6-seat core `SimpleFileBrain/`, embedded `<Project>/SimpleFileBrain/` (Unity/UE/Godot/Three.js, zero nested `.git`), and Memory System v2.1 (`summarize-memory.mjs` + `_ACTIVE_MEMORY_VIEW.md`, 13/13 self-tests). | [`ft-multi-agent-game-studio/SKILL.md`](./ft-multi-agent-game-studio/SKILL.md) |
 
 ## Quick Install
 

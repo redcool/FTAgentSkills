@@ -21,6 +21,15 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { mergeDshRemoteConfig, runSetup } from './setup-dsh-and-remote.mjs';
+import {
+  buildFallbackReleaseAsset,
+  findWorkingExecutableInDir,
+  getPreferredExecutableNames,
+  probeNativeCliTools,
+  resolveToolsDir,
+  runSetupNativeCliTools,
+  selectReleaseAsset,
+} from './setup-native-cli-tools.mjs';
 
 const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -31,6 +40,7 @@ test('1. scripts/*.mjs 全量脚本通过 node --check 语法校验', () => {
     .sort();
   assert.ok(mjsFiles.includes('setup-dsh-and-remote.mjs'));
   assert.ok(mjsFiles.includes('setup-mcp-and-bridges.mjs'));
+  assert.ok(mjsFiles.includes('setup-native-cli-tools.mjs'));
   assert.ok(mjsFiles.includes('bootstrap-studio.mjs'));
   assert.ok(mjsFiles.includes('create-project-brain.mjs'));
   for (const fileName of mjsFiles) {
@@ -67,12 +77,16 @@ test('2. preflight-env.ps1 通过 PowerShell Parser 零语法错，且实跑 -Ch
   assert.equal(checkJson.platform, 'windows');
   assert.equal(checkJson.mode, 'check-only');
   assert.equal(Array.isArray(checkJson.tools), true);
-  assert.equal(checkJson.tools.length, 5);
+  assert.equal(checkJson.tools.length, 7);
   assert.equal(checkJson.tools.some((t) => t.id === 'git'), true);
   assert.equal(checkJson.tools.some((t) => t.id === 'node'), true);
   assert.equal(checkJson.tools.some((t) => t.id === 'python'), true);
   assert.equal(checkJson.tools.some((t) => t.id === 'ffmpeg'), true);
   assert.equal(checkJson.tools.some((t) => t.id === 'tortoisegit'), true);
+  const toktxTool = checkJson.tools.find((t) => t.id === 'toktx');
+  const astcTool = checkJson.tools.find((t) => t.id === 'astcenc');
+  assert.ok(toktxTool && toktxTool.required === false, 'toktx 必须为可选（不阻断基础环境）');
+  assert.ok(astcTool && astcTool.required === false, 'astcenc 必须为可选（不阻断基础环境）');
 
   // 实跑 -DryRun -Install -SkipTortoiseGit -Json（零副作用）
   const dryOut = execFileSync(
@@ -104,6 +118,9 @@ test('3. preflight-env.sh 严格纯 LF（无 CRLF）并包含 TortoiseGit 自动
   assert.ok(text.includes('dnf'));
   assert.ok(text.includes('--dry-run'));
   assert.ok(text.includes('--json'));
+  assert.ok(text.includes('toktx'));
+  assert.ok(text.includes('astcenc'));
+  assert.ok(text.includes('tools-bin'));
 
   // 若本机存在 bash（WSL / Git Bash / macOS / Linux），通过 stdin 执行 bash -n 语法校验（避免 Windows 路径反斜杠转义差异）
   try {
@@ -744,6 +761,135 @@ test('11. 防套娃正交隔离：archive-daily-memory.mjs 严格排除派生摘
     const day2Text = fs.readFileSync(day2SummaryPath, 'utf8');
     assert.ok(day2Text.includes('DAY2_UNIQUE_TOKEN_BBB'));
     assert.equal(day2Text.includes('DAY1_UNIQUE_TOKEN_AAA'), false, 'Day 2 日摘要严禁嵌套 Day 1 正文');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('12. setup-native-cli-tools.mjs 跨平台 Release 资产匹配与 SIMD 优先级（纯离线确定性）', () => {
+  const ktxAssets = [
+    { name: 'KTX-Software-4.4.2-Windows-x64.exe', browser_download_url: 'https://example.invalid/win-x64.exe', size: 6417024 },
+    { name: 'KTX-Software-4.4.2-Windows-arm64.exe', browser_download_url: 'https://example.invalid/win-arm64.exe', size: 6177000 },
+    { name: 'KTX-Software-4.4.2-Darwin-arm64.pkg', browser_download_url: 'https://example.invalid/mac-arm64.pkg', size: 6785000 },
+    { name: 'KTX-Software-4.4.2-Darwin-x86_64.pkg', browser_download_url: 'https://example.invalid/mac-x64.pkg', size: 7030000 },
+    { name: 'KTX-Software-4.4.2-Linux-x86_64.tar.bz2', browser_download_url: 'https://example.invalid/lin-x64.tar.bz2', size: 7030000 },
+  ];
+  const astcAssets = [
+    { name: 'astcenc-5.7.1-windows-x64.zip', browser_download_url: 'https://example.invalid/astc-win-x64.zip', size: 1662000 },
+    { name: 'astcenc-5.7.1-macos-universal.zip', browser_download_url: 'https://example.invalid/astc-mac.zip', size: 1066000 },
+    { name: 'astcenc-5.7.1-linux-x64.zip', browser_download_url: 'https://example.invalid/astc-lin-x64.zip', size: 3635000 },
+  ];
+
+  assert.equal(selectReleaseAsset('toktx', ktxAssets, 'win32', 'x64')?.archiveType, 'nsis-exe');
+  assert.equal(selectReleaseAsset('toktx', ktxAssets, 'darwin', 'arm64')?.name, 'KTX-Software-4.4.2-Darwin-arm64.pkg');
+  assert.equal(selectReleaseAsset('toktx', ktxAssets, 'linux', 'x64')?.archiveType, 'tar-bz2');
+  assert.equal(selectReleaseAsset('astcenc', astcAssets, 'win32', 'x64')?.archiveType, 'zip');
+  assert.equal(selectReleaseAsset('astcenc', astcAssets, 'darwin', 'arm64')?.name, 'astcenc-5.7.1-macos-universal.zip');
+  assert.equal(selectReleaseAsset('astcenc', astcAssets, 'linux', 'x64')?.name, 'astcenc-5.7.1-linux-x64.zip');
+
+  // SIMD 优先级：x64 优先 avx2 > sse4.1 > sse2 > 通用；arm64 优先 neon
+  assert.deepEqual(getPreferredExecutableNames('astcenc', 'win32', 'x64'), [
+    'astcenc-avx2.exe',
+    'astcenc-sse4.1.exe',
+    'astcenc-sse2.exe',
+    'astcenc.exe',
+  ]);
+  assert.deepEqual(getPreferredExecutableNames('astcenc', 'linux', 'arm64'), [
+    'astcenc-neon',
+    'astcenc',
+  ]);
+
+  const fallbackWin = buildFallbackReleaseAsset('astcenc', 'win32', 'x64');
+  assert.match(fallbackWin.name, /^astcenc-.*-windows-x64\.zip$/);
+  assert.equal(fallbackWin.archiveType, 'zip');
+});
+
+test('13. setup-native-cli-tools.mjs --dry-run / --check 与 tools-bin 隔离探测及幂等跳过（零外网依赖）', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ft-skill-native-cli-'));
+  try {
+    const toolsBinDir = path.join(tmpDir, 'tools-bin');
+
+    // 13.1 CLI --install --dry-run --json 严格零磁盘写入、零外网请求
+    const dryOut = execFileSync(
+      process.execPath,
+      [
+        path.join(scriptsDir, 'setup-native-cli-tools.mjs'),
+        '--install',
+        '--dry-run',
+        '--json',
+        '--tools-dir',
+        toolsBinDir,
+        '--tools',
+        'toktx,astcenc',
+      ],
+      { encoding: 'utf8' }
+    );
+    const dryJson = JSON.parse(dryOut);
+    assert.equal(dryJson.ok, true);
+    assert.equal(dryJson.mode, 'install');
+    assert.equal(dryJson.dryRun, true);
+    assert.equal(dryJson.toolsDirHasGit, false);
+    assert.equal(dryJson.actions.length, 2);
+    assert.equal(dryJson.actions.every((a) => a.status === 'planned-dry-run'), true);
+    assert.equal(fs.existsSync(toolsBinDir), false, '--dry-run 不得在磁盘创建 tools-bin/');
+
+    // 13.2 在临时 tools-bin/ 构造模拟二进制 + 注入 mock verifier，验证优先选中 avx2 且二次 --install 幂等跳过
+    const ext = process.platform === 'win32' ? '.exe' : '';
+    const toktxDir = path.join(toolsBinDir, 'toktx');
+    const astcDir = path.join(toolsBinDir, 'astcenc');
+    fs.mkdirSync(toktxDir, { recursive: true });
+    fs.mkdirSync(astcDir, { recursive: true });
+    fs.writeFileSync(path.join(toktxDir, `toktx${ext}`), 'stub', 'utf8');
+    fs.writeFileSync(path.join(astcDir, `astcenc-sse4.1${ext}`), 'stub', 'utf8');
+    fs.writeFileSync(path.join(astcDir, `astcenc-avx2${ext}`), 'stub', 'utf8');
+
+    const mockVerifier = (exePath) => {
+      const base = path.basename(exePath).toLowerCase();
+      if (base.startsWith('toktx')) return { ok: true, version: 'toktx v4.4.2' };
+      if (base.includes('avx2')) return { ok: true, version: 'astcenc 5.7.1 (avx2)' };
+      if (base.includes('sse4.1')) return { ok: true, version: 'astcenc 5.7.1 (sse4.1)' };
+      return { ok: false, version: '' };
+    };
+
+    const bestAstc = findWorkingExecutableInDir('astcenc', astcDir, process.platform, 'x64', mockVerifier);
+    assert.ok(bestAstc);
+    assert.equal(bestAstc.simdVariant, 'avx2');
+
+    const probe = probeNativeCliTools({
+      toolsDir: toolsBinDir,
+      platform: process.platform,
+      arch: 'x64',
+      verifier: mockVerifier,
+      includePath: false,
+    });
+    assert.equal(probe.toolsDirHasGit, false);
+    assert.equal(probe.tools.toktx.installed, true);
+    assert.equal(probe.tools.toktx.source, 'tools-bin');
+    assert.equal(probe.tools.astcenc.installed, true);
+    assert.equal(probe.tools.astcenc.simdVariant, 'avx2');
+
+    // 模拟已安装状态下跑 --install：应全部 skipped-existing 且产出零盘符 manifest
+    const idempotentRun = await runSetupNativeCliTools({
+      mode: 'install',
+      toolsDir: toolsBinDir,
+      platform: process.platform,
+      arch: 'x64',
+      verifier: mockVerifier,
+      includePath: false,
+    });
+    assert.equal(idempotentRun.ok, true);
+    assert.equal(idempotentRun.allInstalled, true);
+    assert.equal(idempotentRun.actions.every((a) => a.status === 'skipped-existing'), true);
+    assert.equal(idempotentRun.manifestWritten, true);
+
+    const manifestRaw = fs.readFileSync(path.join(toolsBinDir, 'tools-bin-manifest.json'), 'utf8');
+    assert.equal(/[A-Za-z]:\\/.test(manifestRaw), false, 'tools-bin-manifest.json 不得含本机盘符');
+
+    // 验证环境变量 FT_TOOLS_BIN_DIR 解析优先级
+    assert.equal(
+      resolveToolsDir({ env: { FT_TOOLS_BIN_DIR: toolsBinDir } }),
+      path.resolve(toolsBinDir)
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

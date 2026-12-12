@@ -1,4 +1,4 @@
-# FT 多 Agent 游戏工作室流程技能包（`ft-multi-agent-game-studio` `v1.2.0.6`）
+# FT 多 Agent 游戏工作室流程技能包（`ft-multi-agent-game-studio` `v1.2.0.7`）
 
 > 来自实战沉淀的小而精 **FT 联邦多 Agent 游戏工作室 Skill + 零依赖全栈一键建站套件**。用户只需选定 **1 个统一工作室根目录 `<studio_root>`**，即可支持 **Three.js 新项目、Unity / Unreal Engine / Godot 既有老项目无侵入维护、Three.js 玩法突破原型沙盒**，并按官方同级目录约定自动装配 `<studio_root>/mcp/`（`SimpleMCPServer` + 多引擎 Bridge），从 Step 0 原生体检安装一路贯通至 AG Web 总控台开箱即用。
 
@@ -51,6 +51,7 @@
 ├── FTEngine/                         # https://github.com/redcool/FTEngine.git（纯非 Three.js 工作室可用 --skip-threejs-core 跳过）
 ├── FTCommonTools/                    # https://github.com/redcool/FTCommonTools.git（可用 --skip-threejs-core 跳过）
 ├── SharedAssets/                     # 本地共享资产池（永不初始化 Git 仓）
+├── tools-bin/                        # （可选）原生离线纹理压缩 CLI 隔离区（toktx + astcenc；永不初始化 Git 仓）
 ├── Forma/                            # （可选 --with-forma）GPL-3.0 仅离线使用
 ├── opengame/                         # （可选 --with-opengame）大体积模板基座，默认跳过
 └── <GameA>/                          # 独立游戏项目仓（支持 Three.js / Unity / UE / Godot / Hybrid）
@@ -64,8 +65,9 @@
 
 | 脚本 | 职责说明 |
 | --- | --- |
-| `scripts/preflight-env.ps1` | **Step 0 Windows 原生体检安装**（PS 5.1/7+）：检测 `Git`/`Node >=20`/`Python >=3.10`/`FFmpeg`/`TortoiseGit`（`-SkipTortoiseGit` 可跳过），确认后 `winget` 批量补齐并自动重载注册表 PATH 复测版本 |
-| `scripts/preflight-env.sh` | **Step 0 macOS/Linux 原生体检安装**（纯 LF）：检测 `Git`/`Node >=20`/`Python >=3.10`/`FFmpeg`，`TortoiseGit` 自动标注跳过；支持 `brew`/`apt-get`/`dnf` |
+| `scripts/preflight-env.ps1` | **Step 0 Windows 原生体检安装**（PS 5.1/7+）：检测 `Git`/`Node >=20`/`Python >=3.10`/`FFmpeg`/`TortoiseGit`（`-SkipTortoiseGit` 可跳过）及可选 `toktx`/`astcenc`（`tools-bin/` + `PATH`，不阻断），确认后 `winget` 批量补齐并自动重载注册表 PATH 复测版本 |
+| `scripts/preflight-env.sh` | **Step 0 macOS/Linux 原生体检安装**（纯 LF）：检测 `Git`/`Node >=20`/`Python >=3.10`/`FFmpeg` 及可选 `toktx`/`astcenc`（`tools-bin/` + `PATH`），`TortoiseGit` 自动标注跳过；支持 `brew`/`apt-get`/`dnf` |
+| `scripts/setup-native-cli-tools.mjs` | **原生纹理压缩 CLI 零污染装配**：下载/绿色解包官方 `KTX-Software`（`toktx`）与 `ARM astc-encoder`（`astcenc`，自动优选本机可用 SIMD 变体）至外置 `<studio_root>/tools-bin/<tool>/`（0 污染源码仓，幂等跳过，支持 `--check`/`--install`/`--dry-run`/`--json`） |
 | `scripts/setup-dsh-and-remote.mjs` | **Step 1 + Step 2 装配**：检测 `dsh` & `agy` CLI 安装与登录线索并输出 `humanActionRequired` 暂停引导；单根目录克隆装配 `<studio_root>/dsh-remote/` 并无损合并 `config.json` |
 | `scripts/setup-mcp-and-bridges.mjs` | **多引擎 MCP 同级装配**：按 `--bridges auto\|all\|none\|<csv>` 将 `SimpleMCPServer` 与 `SimpleMCPBridge_Unity`/`Godot`（可选 `SimpleAIBrain`）同级平铺装配至 `<studio_root>/mcp/`，输出端点 `http://127.0.0.1:45678/mcp-stream` 及 UE/Blender 接入指引 |
 | `scripts/bootstrap-studio.mjs` | **Step 2 建站**：生成中台 6 席 `SimpleFileBrain/`、按 `--engines`/`--mcp-bridges` 自动装配 `<studio_root>/mcp/`、按需克隆 `FTEngine`/`FTCommonTools`（支持 `--skip-threejs-core`），并为 `--games Name[:engine]` 自动生成内嵌 `<Game>/SimpleFileBrain/` |
@@ -75,7 +77,7 @@
 | `scripts/archive-daily-memory.mjs` | 零 Token 联邦日级记忆归档（中台 + 全部内嵌项目大脑，严格排除派生摘要与 `_ACTIVE_MEMORY_VIEW.md` 防套娃） |
 | `scripts/summarize-memory.mjs` | **记忆系统 v2.1 零 Token 渐进遗忘摘要**：单跳重算并 `.tmp` 原子覆盖 `daily_summary/`、`weekly_summary/`、`MM/MONTHLY-SUMMARY_YYYY-MM.md` 与 `_ACTIVE_MEMORY_VIEW.md`（保留 `HUMAN_PINNED_NOTES` 与 `[PINNED]` 零衰变，`T-0~T-2` 详版 / `T-3~T-7` 折叠） |
 | `scripts/create-meeting.mjs` / `create-worklist.mjs` | 生成单文件圆桌会议纪要与串行自驱工作列表 |
-| `scripts/studio-scripts.test.mjs` | 全套脚本零依赖自动化单测（11 项全覆盖：`node --test ./scripts/studio-scripts.test.mjs`） |
+| `scripts/studio-scripts.test.mjs` | 全套脚本零依赖自动化单测（13 项全覆盖：`node --test ./scripts/studio-scripts.test.mjs`） |
 
 ---
 

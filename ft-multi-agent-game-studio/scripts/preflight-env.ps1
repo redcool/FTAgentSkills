@@ -83,6 +83,53 @@ function Invoke-QuietCommand {
   }
 }
 
+function Resolve-NativeCliInToolsBinOrPath {
+  param(
+    [string]$ToolId,
+    [string[]]$CandidateNames,
+    [string[]]$VersionArgs
+  )
+  $searchDirs = New-Object System.Collections.Generic.List[string]
+  if (-not [string]::IsNullOrWhiteSpace($env:FT_TOOLS_BIN_DIR)) {
+    $searchDirs.Add((Join-Path $env:FT_TOOLS_BIN_DIR $ToolId))
+    $searchDirs.Add($env:FT_TOOLS_BIN_DIR)
+  }
+  $scriptStudioRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
+  if (-not [string]::IsNullOrWhiteSpace($scriptStudioRoot)) {
+    $searchDirs.Add((Join-Path (Join-Path $scriptStudioRoot 'tools-bin') $ToolId))
+    $searchDirs.Add((Join-Path $scriptStudioRoot 'tools-bin'))
+  }
+  $cwdToolsBin = Join-Path (Get-Location).Path 'tools-bin'
+  $searchDirs.Add((Join-Path $cwdToolsBin $ToolId))
+  $searchDirs.Add($cwdToolsBin)
+
+  foreach ($dir in $searchDirs) {
+    if (-not (Test-Path $dir)) { continue }
+    foreach ($name in $CandidateNames) {
+      $cand = Join-Path $dir $name
+      if (Test-Path $cand) {
+        try {
+          $out = & $cand @VersionArgs 2>&1 | Out-String
+          if ($LASTEXITCODE -eq 0) {
+            $firstLine = ($out.Trim() -split "`r?`n")[0]
+            return [PSCustomObject]@{ Found = $true; Path = $cand; Output = $firstLine; Source = 'tools-bin' }
+          }
+        } catch {}
+      }
+    }
+  }
+
+  foreach ($name in $CandidateNames) {
+    $pathRes = Invoke-QuietCommand -FileName $name -Arguments $VersionArgs
+    if ($pathRes.Found) {
+      $firstLine = ($pathRes.Output -split "`r?`n")[0]
+      return [PSCustomObject]@{ Found = $true; Path = $pathRes.Path; Output = $firstLine; Source = 'path' }
+    }
+  }
+
+  return [PSCustomObject]@{ Found = $false; Path = ''; Output = ''; Source = '' }
+}
+
 function Probe-ToolEnvironment {
   param([switch]$SkipTortoise)
 
@@ -224,6 +271,42 @@ function Probe-ToolEnvironment {
     }
   }
 
+  # 6. toktx (可选离线纹理压缩 CLI，优先查 tools-bin/，再查 PATH，不阻断基础环境)
+  $toktxRes = Resolve-NativeCliInToolsBinOrPath -ToolId 'toktx' -CandidateNames @('toktx.exe', 'toktx') -VersionArgs @('--version')
+  $toktxVer = Parse-VersionTuple -Text $toktxRes.Output
+  $results += [PSCustomObject]@{
+    id = 'toktx'
+    name = 'KTX-Software (toktx)'
+    required = $false
+    status = if ($toktxRes.Found) { 'ok' } else { 'optional-missing' }
+    installed = $toktxRes.Found
+    version = if ($toktxVer) { $toktxVer.Raw } elseif ($toktxRes.Found) { 'detected' } else { '' }
+    minVersion = 'optional'
+    path = $toktxRes.Path
+    source = $toktxRes.Source
+    wingetId = ''
+    manualUrl = 'https://github.com/KhronosGroup/KTX-Software/releases'
+    note = if ($toktxRes.Found) { "就绪 ($($toktxRes.Source))" } else { '可选离线纹理压缩 CLI（可运行 node scripts/setup-native-cli-tools.mjs --install 装配至 tools-bin/）' }
+  }
+
+  # 7. astcenc (可选离线 ASTC 压缩 CLI，优先查 tools-bin/ SIMD 变体，再查 PATH，不阻断基础环境)
+  $astcRes = Resolve-NativeCliInToolsBinOrPath -ToolId 'astcenc' -CandidateNames @('astcenc-avx2.exe', 'astcenc-sse4.1.exe', 'astcenc-sse2.exe', 'astcenc-neon.exe', 'astcenc.exe', 'astcenc') -VersionArgs @('-version')
+  $astcVer = Parse-VersionTuple -Text $astcRes.Output
+  $results += [PSCustomObject]@{
+    id = 'astcenc'
+    name = 'ARM ASTC Encoder (astcenc)'
+    required = $false
+    status = if ($astcRes.Found) { 'ok' } else { 'optional-missing' }
+    installed = $astcRes.Found
+    version = if ($astcVer) { $astcVer.Raw } elseif ($astcRes.Found) { 'detected' } else { '' }
+    minVersion = 'optional'
+    path = $astcRes.Path
+    source = $astcRes.Source
+    wingetId = ''
+    manualUrl = 'https://github.com/ARM-software/astc-encoder/releases'
+    note = if ($astcRes.Found) { "就绪 ($($astcRes.Source))" } else { '可选离线 ASTC 压缩 CLI（可运行 node scripts/setup-native-cli-tools.mjs --install 装配至 tools-bin/）' }
+  }
+
   return $results
 }
 
@@ -325,6 +408,7 @@ if ($Json) {
     $badge = switch ($t.status) {
       'ok' { '[OK]     ' }
       'skipped' { '[SKIP]   ' }
+      'optional-missing' { '[OPT]    ' }
       'outdated' { '[UPGRADE]' }
       default { '[MISSING]' }
     }
