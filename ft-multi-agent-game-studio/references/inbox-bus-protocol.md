@@ -49,3 +49,26 @@ Append to the end of `inbox-<TargetRoleId>.md`:
 1. **No Autonomous Mesh Loops**: An execution agent only submits `[PENDING]` tickets and stops. Downstream execution is triggered only after PM/Human approval (`[DISPATCHED]`).
 2. **No Cross-Repo Trespassing**: Agents never directly edit another role's repository. Deliver contracts or requests via `inbox-*.md`.
 3. **Read-on-Start, Report-on-Finish**: Every agent checks its own `inbox-<RoleId>.md` at session start, updates `[DONE]` + `reply` upon completion, updates `Human_AI_Sync_Info/AgentSync-<RoleId>.md`, and submits an acceptance ticket to `inbox-PM.md` for milestone deliveries.
+
+## 6. Timed Conditional Wait & Auto-Wake (`scripts/wait-and-wake.mjs`)
+
+When chaining waves or waiting for a busy slot / ticket / artifact / clean Git tree without blocking an agent turn, use the zero-dependency timed watcher (`--interval 5` seconds default, `--max-wait 300` seconds = 5 min default):
+
+```bash
+# Wait until a slot is idle (and/or ticket is [DONE], file exists, repo is clean), then start auto-driver
+node ./scripts/wait-and-wake.mjs --target <studio_root> \
+  --wait-slot-idle core --wait-ticket-done T-YYYYMMDD-NNN \
+  --action start-driver --project core --tickets T-NEXT-001 --mode night --max-conc 2 --detached
+
+# Or wake a specific role via notify-agent.mjs when conditions are met (supports --dry-run)
+node ./scripts/wait-and-wake.mjs --target <studio_root> \
+  --wait-file <relative-artifact> --wait-git-clean <repo-dir> \
+  --action wake-agent --role PM_Ops --tickets T-YYYYMMDD-NNN --on-timeout-inbox SimpleFileBrain/Agent_Inbox/inbox-PM_Ops.md --detached
+
+# Inspect active/historical watches or cancel a running detached watch
+node ./scripts/wait-and-wake.mjs --target <studio_root> --list
+node ./scripts/wait-and-wake.mjs --target <studio_root> --cancel <watchId>
+```
+
+- State files are stored under `<studio_root>/SimpleFileBrain/Agent_Inbox/tmp/wait-and-wake/` (auto-ignored via `SimpleFileBrain/.gitignore`).
+- Timeout safely exits non-zero with `status: "TIMEOUT"` (zero zombie processes) and optionally appends an idempotent `[INFO]` reminder to `--on-timeout-inbox`.

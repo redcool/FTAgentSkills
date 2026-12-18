@@ -196,6 +196,12 @@ node ./scripts/setup-mcp-and-bridges.mjs --target <studio_root> --bridges auto -
 # Wake a target agent after writing a ticket .md
 node ./scripts/notify-agent.mjs --target <studio_root> --to ToolsDev --ticket T-20261209-006 --async
 
+# Conditional timed poll & auto-wake (default every 5s, max 5 min / 300s; zero npm deps)
+node ./scripts/wait-and-wake.mjs --target <studio_root> --wait-slot-idle core --action start-driver --project core --tickets T-NEXT-001 --mode night --detached
+node ./scripts/wait-and-wake.mjs --target <studio_root> --wait-ticket-done T-20261218-005 --action wake-agent --role PM_Ops --dry-run
+node ./scripts/wait-and-wake.mjs --target <studio_root> --list
+node ./scripts/wait-and-wake.mjs --target <studio_root> --cancel <watchId>
+
 # Zero-token daily memory archive & v2.1 progressive forgetting summaries (core + all embedded project brains)
 node ./scripts/archive-daily-memory.mjs --target <studio_root>
 node ./scripts/summarize-memory.mjs --target <studio_root> --scope all --json
