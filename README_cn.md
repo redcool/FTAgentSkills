@@ -8,7 +8,7 @@
 
 | 技能名称 | 功能简介 | 入口文件 |
 | --- | --- | --- |
-| [`ft-multi-agent-game-studio`](./ft-multi-agent-game-studio/) | FT 联邦多 Agent 游戏工作室流程技能包（`v1.2.0.7`）+ 零依赖 Node 18+ 全栈建站套件：跨平台原生体检（含可选 `toktx`/`astcenc` 探测）、`<studio_root>/tools-bin/` 零污染原生纹理压缩 CLI 装配（`setup-native-cli-tools.mjs`）、单根目录 `dsh-remote`、`<studio_root>/mcp/` 多引擎 MCP 同级装配、6 席中台 `SimpleFileBrain/`、无侵入内嵌 `<Project>/SimpleFileBrain/`（支持 Unity/UE/Godot/Three.js，零嵌套 `.git`）及记忆系统 v2.1（`summarize-memory.mjs` + `_ACTIVE_MEMORY_VIEW.md`，13/13 自测全绿）。 | [`ft-multi-agent-game-studio/SKILL.md`](./ft-multi-agent-game-studio/SKILL.md) |
+| [`ft-multi-agent-game-studio`](./ft-multi-agent-game-studio/) | FT 联邦多 Agent 游戏工作室流程技能包（`v1.3.0.0`）+ 零依赖 Node 18+ 全栈建站套件：跨平台原生体检与 `<studio_root>/tools-bin/` 原生纹理 CLI 装配、单根目录 `dsh-remote`（含 `pendingRuns` 队列、`spawn-dsh-sessions.mjs` 与 `wait-and-wake.mjs`）、`<studio_root>/mcp/` 多引擎与 Houdini/Blender/FTEngine/AssetVault MCP 装配、最新 `FTEngine`（`foundation/*` L0 + WebGPU VirtualMesh/TSR/FrameGen + WebGL2 CDLOD/VDM）与 `FTCommonTools` 离线工具链分工、第 0 条架构铁律与 6 条防耦合规则、视觉第一关亲检、`.ftaud` 防 IDM 音频及记忆系统 v2.1（22/22 自测全绿）。 | [`ft-multi-agent-game-studio/SKILL.md`](./ft-multi-agent-game-studio/SKILL.md) |
 
 ## 快速安装
 

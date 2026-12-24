@@ -8,7 +8,7 @@
 
 | Skill | Description | Entrypoint |
 | --- | --- | --- |
-| [`ft-multi-agent-game-studio`](./ft-multi-agent-game-studio/) | Lean FT Federated multi-agent game studio blueprint (`v1.2.0.7`) & zero-dependency Node 18+ bootstrap CLI: native OS preflight (incl. optional `toktx`/`astcenc` probe), zero-pollution `<studio_root>/tools-bin/` native CLI installer (`setup-native-cli-tools.mjs`), single-root `dsh-remote`, sibling `<studio_root>/mcp/` (`SimpleMCPServer` + multi-engine Bridges), 6-seat core `SimpleFileBrain/`, embedded `<Project>/SimpleFileBrain/` (Unity/UE/Godot/Three.js, zero nested `.git`), and Memory System v2.1 (`summarize-memory.mjs` + `_ACTIVE_MEMORY_VIEW.md`, 13/13 self-tests). | [`ft-multi-agent-game-studio/SKILL.md`](./ft-multi-agent-game-studio/SKILL.md) |
+| [`ft-multi-agent-game-studio`](./ft-multi-agent-game-studio/) | Lean FT Federated multi-agent game studio blueprint (`v1.3.0.0`) & zero-dependency Node 18+ bootstrap CLI: native OS preflight (incl. optional `toktx`/`astcenc` probe), zero-pollution `<studio_root>/tools-bin/` installer, single-root `dsh-remote` (with `pendingRuns` queue + DSH session spawner + `wait-and-wake`), sibling `<studio_root>/mcp/` (`SimpleMCPServer` + multi-engine Bridges + Houdini/Blender/FTEngine/AssetVault MCP), updated `FTEngine` (`foundation/*` L0 + WebGPU VirtualMesh/TSR/FrameGen + WebGL2 CDLOD/VDM) vs `FTCommonTools` offline toolchain split, Principle 0 & 6 Anti-Coupling Rules, Visual First-Gate, `.ftaud` anti-IDM audio & Memory v2.1 (22/22 self-tests). | [`ft-multi-agent-game-studio/SKILL.md`](./ft-multi-agent-game-studio/SKILL.md) |
 
 ## Quick Install
 

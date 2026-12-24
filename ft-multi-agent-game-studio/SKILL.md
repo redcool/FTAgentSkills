@@ -13,21 +13,21 @@ description: >-
   existing Unity/UE/Godot game project, or standardize human-AI collaboration across game repos.
 ---
 
-# FT Multi-Agent Game Studio Blueprint (`v1.2.0.7`)
+# FT Multi-Agent Game Studio Blueprint (`v1.3.0.0`)
 
-Use this skill to spin up a complete, production-tested **FT Federated Multi-Agent Game Studio** inside **one single root directory `<studio_root>`** — supporting **new Three.js games, existing Unity / Unreal Engine / Godot legacy project maintenance, Three.js rapid gameplay prototype sandboxes**, and sibling **`SimpleMCPServer` + multi-engine Bridges** from bare OS preflight to a live AG Web Console (`http://127.0.0.1:3200/ag`).
+Use this skill to spin up a complete, production-tested **FT Federated Multi-Agent Game Studio** inside **one single root directory `<studio_root>`** — supporting **new Three.js / WebGPU games, existing Unity / Unreal Engine / Godot legacy project maintenance, Three.js rapid gameplay prototype sandboxes**, and sibling **`SimpleMCPServer` + multi-engine Bridges** from bare OS preflight to a live AG Web Console (`http://127.0.0.1:3200/ag`).
 
 ## Official GitHub Repository References
 
 | Directory / Tool | GitHub Repository URL | Role | Default Behavior |
 | --- | --- | --- | --- |
-| `dsh-remote` | `https://github.com/redcool/dsh-remote-ngrok.git` | Single-root AG Web Console (`/ag`), Hub (`/hub`), Inbox Bus & Multi-Project Auto-Driver | Assembled into `<studio_root>/dsh-remote/` by `setup-dsh-and-remote.mjs` |
-| `mcp/SimpleMCPServer` | `https://github.com/redcool/SimpleMCPServer.git` | Multi-engine MCP Hub (`http://127.0.0.1:45678/mcp-stream`; built-in `unreal5/` `MCPUnrealBridge` & `src/blender/`) | Assembled into `<studio_root>/mcp/` by `setup-mcp-and-bridges.mjs` (`--mcp-bridges auto\|all`) |
+| `dsh-remote` | `https://github.com/redcool/dsh-remote-ngrok.git` | Single-root AG Web Console (`/ag`), Hub (`/hub`), Inbox Bus & Multi-Project Auto-Driver (with `pendingRuns` slot queue) | Assembled into `<studio_root>/dsh-remote/` by `setup-dsh-and-remote.mjs` |
+| `mcp/SimpleMCPServer` | `https://github.com/redcool/SimpleMCPServer.git` | Multi-engine MCP Hub (`http://127.0.0.1:45678/mcp-stream`; built-in `unreal5/` `MCPUnrealBridge`, `src/blender/`, Houdini MCP, plus `FTEngine MCP` & `AssetVault MCP` integration) | Assembled into `<studio_root>/mcp/` by `setup-mcp-and-bridges.mjs` (`--mcp-bridges auto\|all`) |
 | `mcp/SimpleMCPBridge_Unity` | `https://github.com/redcool/SimpleMCPBridge_Unity.git` | Unity Editor UPM Bridge (strict sibling `../SimpleMCPBridge_Unity`) | Cloned when `--bridges` / `--engines` includes `unity` or `all` |
 | `mcp/SimpleMCPBridge_Godot` | `https://github.com/redcool/SimpleMCPBridge_Godot.git` | Godot 4 `addons/` Bridge (strict sibling `../SimpleMCPBridge_Godot`) | Cloned when `--bridges` / `--engines` includes `godot` or `all` |
 | `mcp/SimpleAIBrain` | `https://github.com/redcool/SimpleAIBrain.git` | Optional memory plugin (strict sibling `../SimpleAIBrain`) | Opt-in via `--with-aibrain` |
-| `FTEngine` | `https://github.com/redcool/FTEngine.git` | L3 modular Three.js (WebGL2 / WebGPU) engine components | Cloned by default (`--skip-threejs-core` skips for pure Unity/UE/Godot studios) |
-| `FTCommonTools` | `https://github.com/redcool/FTCommonTools.git` | L1 / L2 pure logic modules, offline asset pipelines, bundle exclusion & 5-repo gate | Cloned by default (`--skip-threejs-core` skips for pure Unity/UE/Godot studios) |
+| `FTEngine` | `https://github.com/redcool/FTEngine.git` | **L0 Runtime Foundation (`FTEngine/foundation/*`, 0 Three.js / 0 DOM)** + **L3 Modular WebGPU / WebGL2 Engine** (VirtualMesh 38B–100B tris, 8-way BVH, Two-Phase Hi-Z, FT-TSR & FrameGen, WebGL2 2-DC CDLOD/VDM, FTEditor 2.0, FTEngine MCP) | Cloned by default (`--skip-threejs-core` skips for pure Unity/UE/Godot studios) |
+| `FTCommonTools` | `https://github.com/redcool/FTCommonTools.git` | **Offline Studio Toolchain** (Rust `baker-rs` Cluster DAG, KTX2/ASTC, Synty `.unitypackage`/GLB pipeline, `FTSceneGridIR`, `AssetVault MCP`, `ComplianceGateScanner`, `WebBundlePackager`, `StaticDevServer`, plus 1-line compat shims) | Cloned by default (`--skip-threejs-core` skips for pure Unity/UE/Godot studios) |
 | `FTAgentSkills` | `https://github.com/redcool/FTAgentSkills.git` | Studio workflow & specialized Agent Skills collection | Optional clone or global `~/.agents/skills/` |
 | `Forma` | `https://github.com/wrong-nebula/forma.git` | Rust headless hard-surface 3D CLI/MCP (`GPL-3.0`: **offline `.glb` production by `AssetDev` only — NEVER embed in runtime!**) | Opt-in shallow clone via `--with-forma` |
 | `opengame` | `https://github.com/nexu-io/opengame.git` | OpenGame templates & playtest runtime (large repo) | **NOT downloaded by default.** Ask human to confirm (`--with-opengame`) |
@@ -144,12 +144,14 @@ Optional `bootstrap-studio.mjs` flags:
 
 ### Step 3: Batch-Spawn Role Sessions & Launch AG Web Console
 ```bash
-# Preview and spawn deduplicated core role sessions
+# Preview and spawn deduplicated core role sessions (Antigravity)
 node ./scripts/spawn-studio-sessions.mjs --target <studio_root> --dry-run
 node ./scripts/spawn-studio-sessions.mjs --target <studio_root>
 
-# Spawn 5-seat pod sessions for any game project
+# Spawn 5-seat pod sessions for any game project (Antigravity / DSH)
 node ./scripts/spawn-studio-sessions.mjs --target <studio_root> --project GameA
+node ./scripts/spawn-dsh-sessions.mjs --target <studio_root> --project FeiTuCart --dry-run
+node ./scripts/spawn-dsh-sessions.mjs --target <studio_root> --project FeiTuCart
 ```
 
 Then start `dsh-remote` (`<studio_root>/dsh-remote/start_remote_all.bat` on Windows desktop or `start_remote_all.sh` on macOS/Linux) and hand the human the ready URLs:
@@ -214,10 +216,13 @@ node ./scripts/create-worklist.mjs --target <studio_root> --to ToolsDev --title 
 node --test ./scripts/studio-scripts.test.mjs
 ```
 
-### Proven Governance Loops (`v1.2.0.6`)
+### Proven Governance & Engineering Loops (`v1.3.0.0`)
+- **Principle 0 — Architecture + Independent Parts + Tool/Interface Data-Flow**: For complex systems (rendering, physics, networking, AI, input), design the layered architecture first; implement each module as a small, single-purpose independent part; wire parts exclusively through standardized contracts, strategy registries (`ISpatialCuller`, `IRenderPass`, `IRenderTrack`, `IFrameBudgetGovernor`), and unidirectional data-flow graphs (`L0 Contracts/Pools -> L1 Asset/Page Pool -> L2 Scene Source & Spatial Index -> L3 Visibility Cull -> L4 Geometry Raster -> L5 Shading -> L6 Post/Upscale/Present`). Enforce WGSL/buffer layout SSOT, Generation-versioned RT pools, zero business assumptions in generic engine layers, and zero-GPU/zero-DOM pure unit tests for control laws.
+- **Large-Project Robustness (`R1~R8`)**: Zero source code copying across repos (`SourceCopyGuard`), zero temporary/compromise runtime patches, real game battle-testing before promoting `[ENGINE_READY]` to `[BATTLE_TESTED]`, zero empty `catch` blocks, zero hardcoded absolute drive letters, and **zero bare specifiers inside browser Module Workers** (`new Worker(url, { type: 'module' })` cannot read page import maps).
+- **Visual First-Gate & Commercial Pipeline Hygiene**: Every 3D asset board, 2D art sheet, and live QA screenshot/video MUST be visually inspected at high resolution before acceptance (zero temporary 2D placeholders; preserve crisp micro-faceted Lowpoly silhouettes & weathered color discipline). Package Web audio as `.ftaud` (OggS+OpusHead) so browsers trigger `rawAudioExtRequests === 0` (preventing download-manager interception); store Excel-editable game tables as `UTF-8 with BOM + CRLF` CSVs; support Houdini MCP + Blender 5.2 procedural pipelines.
 - **Memory System v2.1 (Progressive Forgetting + Recomputable Daily/Weekly/Monthly Digests)**: Raw daily archives (`MemoryArchive/YYYY/MM/W#/{agents,meetings,flow_logs}`) remain immutable SSOT; `summarize-memory.mjs` single-hop recomputes and atomically overwrites `daily_summary/`, `weekly_summary/`, `MM/MONTHLY-SUMMARY_YYYY-MM.md`, and the read-only sliding view `MemoryArchive/_ACTIVE_MEMORY_VIEW.md` (`[PINNED]` zero decay, `T-0~T-2` detailed, `T-3~T-7` folded, lossless `<!-- HUMAN_PINNED_NOTES_START/END -->` preservation). `archive-daily-memory.mjs` strictly excludes derived summaries and `_ACTIVE_MEMORY_VIEW.md` to prevent recursive nesting.
-- **Ticket v3.1 Closed-Loop Dispatch**: Before moving a standalone ticket to `[REVIEWING]` and posting an atomic receipt to `inbox-PM_Ops.md`, the executing agent MUST fill in (1) **Self-Review Score `[0-100]` + 1-sentence shortboard/risk** and (2) **`Next Plan` (next concrete suggestion or explicit stop)**. Upon acceptance (`>= 80`), `PM_Ops` executes the **3-step post-acceptance continuation**: archive & single-entry commit -> evaluate `Next Plan` & queue backlog -> dispatch the next bounded ticket or stop cleanly on single-point tickets.
-- **Project Self-Playtesting & Polish Loop (项目自玩挑毛病闭环)**: After each playable milestone, `QA_<Prj>` + `Designer_<Prj>` + `Art_<Prj>` run automated/scripted playtests (Web headless/Playwright or Engine Editor/MCP smoke playtest), log concrete feel/visual/gameplay defects into the project inbox, and feed prioritized fixes back to `Dev_<Prj>` before requesting human review.
+- **Ticket v3.1 Closed-Loop Dispatch & Slot Queue (`pendingRuns`)**: Before moving a standalone ticket to `[REVIEWING]` and posting an atomic receipt to `inbox-PM_Ops.md`, the executing agent MUST fill in (1) **Self-Review Score `[0-100]` + 1-sentence shortboard/risk** and (2) **`Next Plan` (next concrete suggestion or explicit stop)**. Upon acceptance (`>= 80`), `PM_Ops` executes the **3-step post-acceptance continuation**: archive & single-entry commit -> evaluate `Next Plan` & queue backlog -> dispatch the next bounded ticket or stop cleanly on single-point tickets (automatically dequeuing queued follow-up runs via `--enqueue` only on `GOAL_SATISFIED`).
+- **Project Self-Playtesting & Polish Loop (项目自玩挑毛病闭环)**: After each playable milestone, `QA_<Prj>` + `Designer_<Prj>` + `Art_<Prj>` run automated/scripted playtests (isolated headless/headed browser profiles — **NEVER close/kill the user's Chrome!** — or Engine Editor/MCP smoke playtest), log concrete feel/visual/gameplay defects into the project inbox, and feed prioritized fixes back to `Dev_<Prj>` before requesting human review.
 
 Deep references:
 - [Architecture & Role Boundaries](./references/architecture-and-roles.md)
@@ -228,6 +233,7 @@ Deep references:
 - [Role Onboarding Prompt Pack](./references/prompt-pack.md)
 
 ## Non-Negotiable Governance Redlines
+- **Never Kill User Browser**: QA and automation scripts MUST use isolated browser profiles/ports and NEVER run global `taskkill /IM chrome.exe` or kill user Chrome windows.
 - **Zero Physical Deletion**: Move obsolete files to `<repo>/.trash/`, never run `rm -rf`.
 - **Zero Nested `.git` in `<Game>/SimpleFileBrain/`**: Embedded brains live directly inside their game repo (never touching legacy source/git) and are automatically excluded from release bundles (`FTCommonTools/cross-platform-shell`) and Godot importers (`.gdignore`).
 - **Strict Sibling MCP Layout**: Keep `SimpleMCPServer`, `SimpleMCPBridge_Unity`, `SimpleMCPBridge_Godot`, and optional `SimpleAIBrain` as flat siblings under `<studio_root>/mcp/`; never generate fake API keys or dummy `config.json`.

@@ -307,7 +307,7 @@ async function runSpawner() {
         skippedExternalPlatforms: nonAgRoles.map((role) => ({
           roleId: role.id,
           platform: role.platform,
-          note: '请由对应平台启动器（如 DSH）拉起',
+          note: '请使用同目录 spawn-dsh-sessions.mjs（DSH Web 原生 RPC 批量建壳）或对应平台启动器拉起',
         })),
       },
       null,

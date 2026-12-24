@@ -72,3 +72,21 @@ node ./scripts/wait-and-wake.mjs --target <studio_root> --cancel <watchId>
 
 - State files are stored under `<studio_root>/SimpleFileBrain/Agent_Inbox/tmp/wait-and-wake/` (auto-ignored via `SimpleFileBrain/.gitignore`).
 - Timeout safely exits non-zero with `status: "TIMEOUT"` (zero zombie processes) and optionally appends an idempotent `[INFO]` reminder to `--on-timeout-inbox`.
+
+## 7. Batch-Spawning DSH Role Sessions (`scripts/spawn-dsh-sessions.mjs`)
+
+Aligned with `scripts/spawn-studio-sessions.mjs` (Antigravity), `scripts/spawn-dsh-sessions.mjs` reads DSH-platform roles from `SimpleFileBrain/Agent_Inbox/README.md` or `<Project>/SimpleFileBrain/Agent_Inbox/README.md` and creates deduplicated, visible `standard` sessions via local `dsh web` native RPC (`workspace/create` -> `session/list` -> `session/create` -> `session/rename`, plus optional `session/selectModel` / `session/prompt`):
+
+```bash
+# Dry-run deduplication preview for a DSH game pod (zero side effects)
+node ./scripts/spawn-dsh-sessions.mjs --target <studio_root> --project FeiTuCart --dry-run
+
+# Create idle shells for missing DSH roles (0 token cost; pass --start RoleA or --start-all to send onboarding prompts)
+node ./scripts/spawn-dsh-sessions.mjs --target <studio_root> --project FeiTuCart
+
+# Full-DSH studio (include all platform rows) with explicit model selection
+node ./scripts/spawn-dsh-sessions.mjs --target <studio_root> --all-platforms --model <provider::model>
+```
+
+- Automatically resolves `dsh_token.txt` from `--dsh-token`, `DSH_PROXY_DSH_TOKEN`, `--dsh-token-file`, or `<studio_root>/dsh-remote/proxy/dsh_token.txt`.
+- Gracefully degrades to `mode: "manual-fallback"` JSON prompt sheets if `dsh web` is offline or unauthenticated.

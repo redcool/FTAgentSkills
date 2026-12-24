@@ -1,4 +1,4 @@
-# FT 多 Agent 游戏工作室流程技能包（`ft-multi-agent-game-studio` `v1.2.0.7`）
+# FT 多 Agent 游戏工作室流程技能包（`ft-multi-agent-game-studio` `v1.3.0.0`）
 
 > 来自实战沉淀的小而精 **FT 联邦多 Agent 游戏工作室 Skill + 零依赖全栈一键建站套件**。用户只需选定 **1 个统一工作室根目录 `<studio_root>`**，即可支持 **Three.js 新项目、Unity / Unreal Engine / Godot 既有老项目无侵入维护、Three.js 玩法突破原型沙盒**，并按官方同级目录约定自动装配 `<studio_root>/mcp/`（`SimpleMCPServer` + 多引擎 Bridge），从 Step 0 原生体检安装一路贯通至 AG Web 总控台开箱即用。
 
@@ -15,8 +15,8 @@
 | `mcp/SimpleMCPBridge_Unity` | https://github.com/redcool/SimpleMCPBridge_Unity.git | Unity UPM Bridge（强制同级 `../SimpleMCPBridge_Unity`） | 涉及 `unity` 或 `--bridges all` 时克隆 |
 | `mcp/SimpleMCPBridge_Godot` | https://github.com/redcool/SimpleMCPBridge_Godot.git | Godot 4 `addons/` Bridge（强制同级 `../SimpleMCPBridge_Godot`） | 涉及 `godot` 或 `--bridges all` 时克隆 |
 | `mcp/SimpleAIBrain` | https://github.com/redcool/SimpleAIBrain.git | 可选记忆插件（强制同级 `../SimpleAIBrain`） | 按需传 `--with-aibrain` |
-| `FTEngine` | https://github.com/redcool/FTEngine.git | L3 宽基 Three.js（WebGL2 / WebGPU 双轨）组件化引擎构件库 | 默认克隆（纯 Unity/UE/Godot 老项目工作室可传 `--skip-threejs-core`） |
-| `FTCommonTools` | https://github.com/redcool/FTCommonTools.git | L1 / L2 纯逻辑模块库、离线资产管线、打包排除 `SimpleFileBrain/` 与 5 仓合规门禁 | 默认克隆（纯 Unity/UE/Godot 老项目工作室可传 `--skip-threejs-core`） |
+| `FTEngine` | https://github.com/redcool/FTEngine.git | **L0 运行期基础内核（`foundation/*`，零 Three.js/DOM）** + **L3 WebGPU/WebGL2 引擎**（VirtualMesh 38B~100B 面、8 叉 BVH、Two-Phase Hi-Z、FT-TSR/FrameGen、WebGL2 2-DC CDLOD/VDM、FTEditor 2.0、FTEngine MCP） | 默认克隆（纯 Unity/UE/Godot 老项目工作室可传 `--skip-threejs-core`） |
+| `FTCommonTools` | https://github.com/redcool/FTCommonTools.git | **工作室离线工具链**（Rust `baker-rs` Cluster DAG、KTX2/ASTC、Synty 资产管线、`FTSceneGridIR`、`AssetVault MCP`、`ComplianceGateScanner`、`WebBundlePackager`、`StaticDevServer` + 1 行兼容转发壳） | 默认克隆（纯 Unity/UE/Godot 老项目工作室可传 `--skip-threejs-core`） |
 | `FTAgentSkills` | https://github.com/redcool/FTAgentSkills.git | 工作室标准流程与专项 Agent 技能包仓库 | 按需克隆至工作区或 `~/.agents/skills/` |
 | `Forma` | https://github.com/wrong-nebula/forma.git | Rust 轻量无头硬表面 3D 建模（⚠️ `GPL-3.0`，**仅限 `AssetDev` 离线产出 `.glb`，严禁进运行期**） | 按需浅克隆（传 `--with-forma`） |
 | `opengame` | https://github.com/nexu-io/opengame.git | OpenGame 游戏模板与试玩基座（包体较大） | **默认不下载**；等人类确认后传 `--with-opengame` 或后续手动 `git clone` |
@@ -72,12 +72,13 @@
 | `scripts/setup-mcp-and-bridges.mjs` | **多引擎 MCP 同级装配**：按 `--bridges auto\|all\|none\|<csv>` 将 `SimpleMCPServer` 与 `SimpleMCPBridge_Unity`/`Godot`（可选 `SimpleAIBrain`）同级平铺装配至 `<studio_root>/mcp/`，输出端点 `http://127.0.0.1:45678/mcp-stream` 及 UE/Blender 接入指引 |
 | `scripts/bootstrap-studio.mjs` | **Step 2 建站**：生成中台 6 席 `SimpleFileBrain/`、按 `--engines`/`--mcp-bridges` 自动装配 `<studio_root>/mcp/`、按需克隆 `FTEngine`/`FTCommonTools`（支持 `--skip-threejs-core`），并为 `--games Name[:engine]` 自动生成内嵌 `<Game>/SimpleFileBrain/` |
 | `scripts/create-project-brain.mjs` | 独立为任意新/老游戏项目无侵入挂接 `<Project>/SimpleFileBrain/`（支持 `--engine threejs\|unity\|ue\|godot\|hybrid`、`--legacy`、`--proto-sandbox`；生成 `ProjectProfile.md` 与 Godot `.gdignore`，严禁嵌套 `.git` 且不碰老项目源码） |
-| `scripts/spawn-studio-sessions.mjs` | **Step 3 批量建壳**：按中台或 `--project <Game>` 批量静默创建去重角色会话（外部平台自动降级打印口令） |
+| `scripts/spawn-studio-sessions.mjs` / `spawn-dsh-sessions.mjs` | **Step 3 批量建壳**：按中台或 `--project <Game>` 批量静默创建 Antigravity / DSH 去重角色会话（外部平台自动降级打印口令） |
+| `scripts/wait-and-wake.mjs` | **条件定时巡检唤醒**：监听槽位空闲/工单完工/文件落盘/Git 干净后自动启动驱动或唤醒目标角色（默认 5s、最长 300s、零依赖） |
 | `scripts/notify-agent.mjs` | 波浪式跨 Agent 唤醒（先写 `.md` 再唤醒目标角色开工） |
 | `scripts/archive-daily-memory.mjs` | 零 Token 联邦日级记忆归档（中台 + 全部内嵌项目大脑，严格排除派生摘要与 `_ACTIVE_MEMORY_VIEW.md` 防套娃） |
 | `scripts/summarize-memory.mjs` | **记忆系统 v2.1 零 Token 渐进遗忘摘要**：单跳重算并 `.tmp` 原子覆盖 `daily_summary/`、`weekly_summary/`、`MM/MONTHLY-SUMMARY_YYYY-MM.md` 与 `_ACTIVE_MEMORY_VIEW.md`（保留 `HUMAN_PINNED_NOTES` 与 `[PINNED]` 零衰变，`T-0~T-2` 详版 / `T-3~T-7` 折叠） |
 | `scripts/create-meeting.mjs` / `create-worklist.mjs` | 生成单文件圆桌会议纪要与串行自驱工作列表 |
-| `scripts/studio-scripts.test.mjs` | 全套脚本零依赖自动化单测（13 项全覆盖：`node --test ./scripts/studio-scripts.test.mjs`） |
+| `scripts/*.test.mjs` | 全套脚本零依赖自动化单测（**22 项全覆盖**：`node --test ./scripts/*.test.mjs`） |
 
 ---
 
@@ -114,10 +115,12 @@ node ./scripts/spawn-studio-sessions.mjs --target ./my_studio --project LegacyUn
 
 ---
 
-## 🛡️ 多引擎护栏与实战闭环（`v1.2.0.6`）
+## 🛡️ 多引擎护栏、第 0 条架构铁律与实战闭环（`v1.3.0.0`）
 
-1. **记忆系统 v2.1（渐进遗忘曲线 + 可重跑覆盖摘要）**：日原档永久不可变；随时运行 `node ./scripts/summarize-memory.mjs --target <dir> --scope all` 零 Token 重算日/周/月摘要与只读滑动视图 `_ACTIVE_MEMORY_VIEW.md`（自动保留 `HUMAN_PINNED_NOTES` 手注槽与 `[PINNED]` 零衰变），`archive-daily-memory.mjs` 严格防套娃。
-2. **目录隔离与防盲改红线**：Unity 内嵌大脑严禁放进 `Assets/`；UE 必须放 `.uproject` 同级严禁进 `Content/`；Godot 自动写 `<Project>/SimpleFileBrain/.gdignore`。`.unity`/`.prefab`/`.asset`/`.uasset`/`.umap`/`.tscn` 一律经 `SimpleMCPServer` + 对应 Bridge 或编辑器脚本操作，严禁裸文本盲改！
+0. **第 0 条架构总纲与 6 条防耦合铁律**：复杂工程「先想架构 → 模块做独立零件 → 工具/接口串联成 `L0→L6` 单向数据流」；共享 WGSL/布局守 SSOT、策略注册表（`ISpatialCuller`/`IRenderPass`）一行切换、RT 走单调 Generation 版本号、控制律 0 GPU/0 DOM 纯单测、通用引擎层 0 业务假设、浏览器 Module Worker 严禁 bare specifier。
+1. **视觉第一关、`.ftaud` 防 IDM 音频与绝禁关人类浏览器**：2D/3D 展板与实机 QA 截图必须高清亲眼目检；Web 音频统一封装 `.ftaud`（`rawAudioExtRequests === 0`）；Excel CSV 守 `UTF-8 with BOM + CRLF`；严禁关闭或 `taskkill` 人类浏览器。
+2. **记忆系统 v2.1（渐进遗忘曲线 + 可重跑覆盖摘要）**：日原档永久不可变；随时运行 `node ./scripts/summarize-memory.mjs --target <dir> --scope all` 零 Token 重算日/周/月摘要与只读滑动视图 `_ACTIVE_MEMORY_VIEW.md`（自动保留 `HUMAN_PINNED_NOTES` 手注槽与 `[PINNED]` 零衰变），`archive-daily-memory.mjs` 严格防套娃。
+3. **目录隔离与防盲改红线**：Unity 内嵌大脑严禁放进 `Assets/`；UE 必须放 `.uproject` 同级严禁进 `Content/`；Godot 自动写 `<Project>/SimpleFileBrain/.gdignore`。`.unity`/`.prefab`/`.asset`/`.uasset`/`.umap`/`.tscn` 一律经 `SimpleMCPServer` + 对应 Bridge 或编辑器脚本操作，严禁裸文本盲改！
 3. **老项目最小变更 + Three.js 原型沙盒**：`--legacy` 强制执行「先补复现测试再 Minimal Diff 修复」；`--proto-sandbox` 允许在 `prototypes/threejs-*` 高速试错核心玩法，验证后再回迁主引擎。
 4. **工单 v3.1 闭环**：完工移交验收时必填 `目标者自评 [0-100]`（85 分反通胀基准 + 写实技术债 `W`）与 `下一步工作建议（Next Plan）`；`PM_Ops` 验收达标后执行「归档提交 → 评估 `Next Plan` → 续派下一单或单点停机」三步续推。
 5. **项目自玩挑毛病闭环**：每个可玩里程碑由 `QA_<Prj>` + `Designer_<Prj>` + `Art_<Prj>` 执行自动化/实机自玩体验，沉淀手感、视觉与规则缺陷回流 `Dev_<Prj>` 闭环打磨。

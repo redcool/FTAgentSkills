@@ -20,16 +20,27 @@ The **FT Studio Pattern** hits the golden sweet spot (**1 PM + 3 Orthogonal Plat
                          Shared Memory & Bus: SimpleFileBrain/
 ```
 
-## 2. Three-Layer Code & Asset Separation
+## 2. Runtime vs. Offline Toolchain Separation & Principle 0 (`v1.3.0.0`)
+
+> **Principle 0 (Architecture First)**: For complex systems, design the layered architecture first; write small, single-purpose independent parts; connect parts strictly through standardized tool interfaces, strategy registries (`ISpatialCuller` / `IRenderPass` / `IRenderTrack` / `IFrameBudgetGovernor`), and unidirectional data-flow graphs (`L0 -> L6`).
 
 | Repository / Directory | Layer | GitHub Source / Rule | Primary Owner | Dependency & Git Rule |
 | --- | --- | --- | --- | --- |
-| `FTCommonTools/` | L1 / L2 Parts Bin | `https://github.com/redcool/FTCommonTools.git` | `FTEngineMaster` (runtime) + `AssetDev` (offline CLI) | Strict zero cross-module `import`, zero rendering-engine lock-in, pure logic unit-testable in Node. Public Git OK. |
-| `FTEngine/` | L3 Engine Components | `https://github.com/redcool/FTEngine.git` | `FTEngineMaster` | Composes `FTCommonTools` bricks + rendering engine (Three.js WebGL2/WebGPU) into ready-to-use subsystems (`box-render`, `world-host`, `character-rig`, `camera-rig`). Public Git OK. |
+| `FTEngine/foundation/*` | L0 Runtime Foundation | `https://github.com/redcool/FTEngine.git` | `FTEngineMaster` | 16 pure runtime foundation modules (math, spatial-index, physics-core, anim-texture, worker-job-system, virtual-mesh core, ft-instance, etc.) — **zero Three.js / zero DOM**, version-locked inside `FTEngine`, 100% unit-testable in Node. |
+| `FTEngine/` | L3 Modular Engine | `https://github.com/redcool/FTEngine.git` | `FTEngineMaster` | Composes `FTEngine/foundation/*` + Three.js (WebGPU / WebGL2 dual-track: VirtualMesh 38B–100B tris, 8-way BVH, Two-Phase Hi-Z, FT-TSR & FrameGen, WebGL2 2-DC CDLOD/VDM, FTEditor 2.0, FTEngine MCP). Public Git OK. |
+| `FTCommonTools/` | Offline Studio Toolchain | `https://github.com/redcool/FTCommonTools.git` | `FTEngineMaster` + `AssetDev` + `ToolsDev` | Offline bakers & studio CLI/MCP toolchain (Rust `baker-rs` Cluster DAG, KTX2/ASTC, Synty `.unitypackage`/GLB pipeline, `FTSceneGridIR`, `AssetVault MCP`, `ComplianceGateScanner`, `WebBundlePackager`, `StaticDevServer`, plus 1-line `@ft/engine/foundation/*` compatibility shims). Public Git OK. |
 | `opengame/` | Optional Platform Base | `https://github.com/nexu-io/opengame.git` | Reference / Tools | Large repository — **NOT downloaded by default**; clone only after explicit user confirmation (`--with-opengame`) or manual `git clone` later. |
-| `SharedAssets/` | Shared Local Asset Pool | Local only (never Git) | `AssetDev` (**sole writer**) | Holds `raw/`, `glb/`, `textures/`, `audio/`, `catalog.json`, `CATALOG.md`. **NEVER pushed to public Git.** Game dev servers mount `/shared-assets/*` read-only; production packagers copy only each game's declared subset. |
-| `<GameRepo>/` | L4 Game Application | Per-game repo | `<GameAgent>` | Syncs runtime modules into `vendor/`, mounts `SharedAssets` read-only, falls back to procedural geometry when commercial assets are missing. Public Git OK. |
-| `SimpleFileBrain/` | Collective Memory | Shared (`*.txt` Human / `*.md` Agents) | All roles (PM governs) | Contains bundled `docsRules/` (`Agent工作纪律.md`, `Agent代码工程纪律.md`), `Readme.txt`, `Agent_Inbox/`, `Human_AI_Sync_Info/`, and department folders. Relative paths everywhere. |
+| `SharedAssets/` | Shared Local Asset Pool | Local only (never Git) | `AssetDev` (**sole writer**) | Holds `raw/`, `glb/`, `textures/`, `art-2d/`, `fx/`, `audio/` (`.ftaud` anti-IDM OggS+OpusHead), `tracks/`, `catalog.json`, `CATALOG.md`. **NEVER pushed to public Git.** Game dev servers mount `/shared-assets/*` read-only; production packagers copy only each game's declared subset. |
+| `<GameRepo>/` | L4 Game Application | Per-game repo | `<GameAgent>` | Zero-copy imports `@ft/engine/*` & `@ft/common/*` (no cross-repo source copying; `SourceCopyGuard=0`), mounts `SharedAssets` read-only, falls back gracefully when commercial assets are missing. Public Git OK. |
+| `SimpleFileBrain/` | Collective Memory | Shared (`*.txt` Human / `*.md` Agents) | All roles (PM governs) | Contains bundled `docsRules/` (`Agent工作纪律.md`, `Agent代码工程纪律.md`), `Readme.txt`, `Agent_Inbox/`, `Human_AI_Sync_Info/`, `MemoryArchive/`, and department folders. Relative paths everywhere. |
+
+### Six Anti-Coupling Rules (Engine & Complex Systems)
+1. **Unidirectional Data Flow (`L0 -> L6`)**: Upper/downstream passes never mutate upstream private state or bypass contracts.
+2. **Single Source of Truth (SSOT)**: Shared WGSL/GLSL structs, buffer byte offsets, LOD math, and debug palettes live in one canonical module — never copy-pasted across shaders.
+3. **Unified Contracts & Strategy Registries**: Interchangeable algorithms (`ISpatialCuller`, `IRenderPass`, `IRenderTrack`, `IFrameBudgetGovernor`) share one input/output schema for 1-line swapping and parity testing.
+4. **0-GPU / 0-DOM Pure Logic Tests**: Control laws, monotonicity, deadband 0-oscillation, origin-shift invariance, and 4-cycle `+0/+0` resource cleanup MUST be asserted in Node unit tests.
+5. **Generation-Versioned Resource Pools**: Resolution, upscaler, and view-mode changes increment monotonic generation counters to invalidate downstream bind groups deterministically.
+6. **Zero Business Assumptions in Generic Layers**: Core cullers, rasterizers, and shaders never hardcode game-specific asset IDs or material IDs — inject scene data via standard descriptors (`SceneSource` + `MaterialArrayRegistry`).
 
 ## 3. Human vs. Agent Memory Convention
 
